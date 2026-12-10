@@ -30,39 +30,13 @@ if (localPropertiesFile.exists()) {
 }
 val googleMapsApiKey = localProperties.getProperty("googleMapsApiKey")
     ?: System.getenv("GOOGLE_MAPS_API_KEY_ENVIRONMENT_VARIABLE")
-
-if (googleMapsApiKey == null) {
-    throw GradleException("googleMapsApiKey not found")
-}
+    ?: ""
 
 
 android {
     namespace = "com.brand.vehiclerepairservice"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
-
-
-    defaultConfig {
-        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
-    }
-    lint {
-        checkReleaseBuilds = false
-        abortOnError = false
-        disable += setOf("EasterEgg", "StopShip")
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_25
-        targetCompatibility = JavaVersion.VERSION_25
-        isCoreLibraryDesugaringEnabled = true
-
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
-        }
-    }
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
@@ -73,6 +47,25 @@ android {
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+        disable += setOf("EasterEgg", "StopShip")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 
     signingConfigs {
@@ -81,24 +74,33 @@ android {
                 // Resolve storeFile relative to the android/ project dir. CI writes
                 // `storeFile=upload-keystore.jks` and places it in app/, so also try app/.
                 val storeFilePath = keystoreProperties.getProperty("storeFile")
-                storeFile = if (storeFilePath != null) {
+                val resolvedStoreFile = if (storeFilePath != null) {
                     val configured = rootProject.file(storeFilePath)
                     if (configured.exists()) configured else rootProject.file("app/$storeFilePath")
                 } else {
                     rootProject.file("app/upload-keystore.jks")
                 }
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+
+                if (resolvedStoreFile.exists()) {
+                    storeFile = resolvedStoreFile
+                    storePassword = keystoreProperties.getProperty("storePassword")
+                    keyAlias = keystoreProperties.getProperty("keyAlias")
+                    keyPassword = keystoreProperties.getProperty("keyPassword")
+                } else {
+                    println("⚠️ Keystore file not found at ${resolvedStoreFile.path}. Release build will be unsigned.")
+                }
             } else {
-                println("⚠️ Keystore not found! Release build will be unsigned.")
+                println("⚠️ Keystore properties not found. Release build will be unsigned.")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile?.exists() == true) {
+                signingConfig = releaseSigning
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

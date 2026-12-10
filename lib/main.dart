@@ -16,7 +16,12 @@ import "package:intl/date_symbol_data_local.dart";
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('en', '');
-  await dotenv.load(fileName: ".env").then((v) => log("message=>Initialize"));
+  try {
+    await dotenv.load(fileName: ".env");
+    log("dotenv loaded");
+  } catch (e) {
+    log("dotenv load skipped: $e");
+  }
   FlutterError.onError = (details) {
     log("message $details");
     FlutterError.dumpErrorToConsole(details);
