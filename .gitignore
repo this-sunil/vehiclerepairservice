@@ -48,7 +48,6 @@ app.*.map.json
 # FVM Version Cache
 .fvm/
 
-.env
 
 # Android signing secrets (never commit these)
 # Android signing credentials
