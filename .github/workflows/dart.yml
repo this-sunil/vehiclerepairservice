@@ -80,6 +80,14 @@ env:
 #   APP_STORE_CONNECT_API_KEY_ID       - App Store Connect API Key ID
 #   APP_STORE_CONNECT_ISSUER_ID        - App Store Connect Issuer ID
 #   APP_STORE_CONNECT_API_KEY_BASE64   - Base64-encoded AuthKey_<ID>.p8
+#
+# All *_BASE64 secrets must contain the base64 of the file itself, on one line.
+# Regenerate them with scripts/setup-github-secrets.sh, or manually:
+#   macOS:  base64 -i upload-keystore.jks | tr -d '\n' | pbcopy
+#   Linux:  base64 -w0 upload-keystore.jks
+# Do not paste file paths, raw binary, quotes, or `base64` command output that
+# still contains line numbers/blank lines - the workflow validates and rejects
+# malformed values with a "not valid base64" error.
 
 jobs:
   analyze_and_test:
@@ -123,6 +131,10 @@ jobs:
 
       - name: Run unit & widget tests
         run: flutter test --coverage
+
+      - name: Validate CI helper scripts
+        shell: bash
+        run: bash -n scripts/decode-secret.sh scripts/setup-github-secrets.sh
 
   build_and_deploy_android:
     name: Build & Deploy Android
@@ -174,10 +186,26 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         shell: bash
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          missing=()
+          [[ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ]] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -n "${ANDROID_KEY_ALIAS:-}" ]] || missing+=("ANDROID_KEY_ALIAS")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is set, but these signing secrets are missing: ${missing[*]}. Run scripts/setup-github-secrets.sh or add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+          bash scripts/decode-secret.sh ANDROID_KEYSTORE_BASE64 android/app/upload-keystore.jks keystore
+
+          if ! keytool -list -keystore android/app/upload-keystore.jks \
+                -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+                -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD and/or ANDROID_KEY_ALIAS do not match the decoded keystore. List valid aliases locally with: keytool -list -keystore upload-keystore.jks -storepass <password>"
+            exit 1
+          fi
+
           {
             printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
-            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyPassword=%s\n' "${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
             printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
             printf 'storeFile=upload-keystore.jks\n'
           } > android/key.properties
@@ -285,14 +313,14 @@ jobs:
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
-          printf '%s' "$IOS_BUILD_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/ios_cert.p12"
+          bash scripts/decode-secret.sh IOS_BUILD_CERTIFICATE_BASE64 "$RUNNER_TEMP/ios_cert.p12" pkcs12
           security import "$RUNNER_TEMP/ios_cert.p12" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
 
-          printf '%s' "$IOS_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/appstore.mobileprovision"
+          bash scripts/decode-secret.sh IOS_PROVISION_PROFILE_BASE64 "$RUNNER_TEMP/appstore.mobileprovision" provisioning
           security cms -D -i "$RUNNER_TEMP/appstore.mobileprovision" > "$RUNNER_TEMP/appstore_profile.plist"
           APPSTORE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/appstore_profile.plist")
           APPSTORE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/appstore_profile.plist")
@@ -323,7 +351,7 @@ jobs:
           EOF
 
           if [[ -n "$IOS_ADHOC_PROVISION_PROFILE_BASE64" ]]; then
-            printf '%s' "$IOS_ADHOC_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+            bash scripts/decode-secret.sh IOS_ADHOC_PROVISION_PROFILE_BASE64 "$RUNNER_TEMP/adhoc.mobileprovision" provisioning
             security cms -D -i "$RUNNER_TEMP/adhoc.mobileprovision" > "$RUNNER_TEMP/adhoc_profile.plist"
             ADHOC_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/adhoc_profile.plist")
             ADHOC_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/adhoc_profile.plist")
@@ -431,7 +459,7 @@ jobs:
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
-          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          bash scripts/decode-secret.sh APP_STORE_CONNECT_API_KEY_BASE64 "$KEY_PATH" p8
           IPA_FILE=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | head -n 1)
           xcrun altool --upload-app \
             --type ios \
@@ -495,11 +523,11 @@ jobs:
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
-          printf '%s' "$MACOS_BUILD_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/macos_cert.p12"
+          bash scripts/decode-secret.sh MACOS_BUILD_CERTIFICATE_BASE64 "$RUNNER_TEMP/macos_cert.p12" pkcs12
           security import "$RUNNER_TEMP/macos_cert.p12" -P "$MACOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
 
           if [[ -n "$MACOS_INSTALLER_CERTIFICATE_BASE64" ]]; then
-            printf '%s' "$MACOS_INSTALLER_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/macos_installer_cert.p12"
+            bash scripts/decode-secret.sh MACOS_INSTALLER_CERTIFICATE_BASE64 "$RUNNER_TEMP/macos_installer_cert.p12" pkcs12
             security import "$RUNNER_TEMP/macos_installer_cert.p12" -P "$MACOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
           fi
 
@@ -547,7 +575,7 @@ jobs:
         run: |
           DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
           KEY_PATH="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
-          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          bash scripts/decode-secret.sh APP_STORE_CONNECT_API_KEY_BASE64 "$KEY_PATH" p8
 
           xcrun notarytool submit "$DMG_PATH" \
             --key "$KEY_PATH" \
@@ -578,7 +606,7 @@ jobs:
 
           mkdir -p ~/.appstoreconnect/private_keys
           KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
-          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          bash scripts/decode-secret.sh APP_STORE_CONNECT_API_KEY_BASE64 "$KEY_PATH" p8
 
           xcrun altool --upload-app \
             --type macos \

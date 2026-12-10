@@ -35,13 +35,42 @@ expand_path() {
 }
 
 encode_file_base64() {
-  local file_path
+  local file_path encoded
   file_path="$(expand_path "$1")"
   if [[ ! -f "$file_path" ]]; then
     echo "File not found: $file_path" >&2
     return 1
   fi
-  base64 < "$file_path" | tr -d '\n'
+  # Produce a single line without the wrapping some `base64` builds add, then
+  # make sure the result is actually decodable instead of uploading garbage.
+  encoded="$(base64 < "$file_path" | tr -d '\r\n')"
+  if [[ ! "$encoded" =~ ^[A-Za-z0-9+/]+={0,2}$ ]]; then
+    echo "Failed to base64-encode $file_path" >&2
+    return 1
+  fi
+  printf '%s' "$encoded"
+}
+
+is_expected_file() {
+  local file_path kind head_hex
+  file_path="$(expand_path "$1")"
+  kind="${2:-any}"
+  head_hex="$(head -c 4 "$file_path" | od -An -tx1 | tr -d ' \n')"
+  case "$kind" in
+    any) return 0 ;;
+    keystore|pkcs12)
+      case "$head_hex" in
+        feedfeed|cececece|3081*|3082*) return 0 ;;
+      esac ;;
+    p8)
+      [[ "$(head -c 5 "$file_path")" == "-----" ]] && return 0 ;;
+    provisioning)
+      case "$head_hex" in
+        3081*|3082*) return 0 ;;
+      esac ;;
+  esac
+  echo "  ✘ $file_path does not look like a $kind file (leading bytes: $head_hex)" >&2
+  return 1
 }
 
 set_secret_value() {
@@ -66,11 +95,21 @@ set_secret_from_file() {
 set_secret_base64_file() {
   local name="$1"
   local file_path="$2"
+  local kind="${3:-any}"
   local encoded
+  if [[ ! -f "$(expand_path "$file_path")" ]]; then
+    echo "  ✘ Skipped $name (file not found: $(expand_path "$file_path"))" >&2
+    return 1
+  fi
+  if ! is_expected_file "$file_path" "$kind"; then
+    echo "  ✘ Skipped $name" >&2
+    return 1
+  fi
   if encoded="$(encode_file_base64 "$file_path")"; then
     set_secret_value "$name" "$encoded"
   else
     echo "  ✘ Skipped $name" >&2
+    return 1
   fi
 }
 
@@ -112,7 +151,7 @@ if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
   key_alias=""
 
   if [[ -n "$jks_path" ]]; then
-    set_secret_base64_file "ANDROID_KEYSTORE_BASE64" "$jks_path"
+    set_secret_base64_file "ANDROID_KEYSTORE_BASE64" "$jks_path" keystore
 
     read -rsp "ANDROID_KEYSTORE_PASSWORD: " ks_pass
     echo
@@ -171,7 +210,7 @@ read -rp "Configure iOS signing secrets? [y/N]: " ans
 if [[ "${ans:-N}" =~ ^[Yy]$ ]]; then
   read -rp "Path to iOS distribution .p12 certificate: " ios_p12
   if [[ -n "$ios_p12" ]]; then
-    set_secret_base64_file "IOS_BUILD_CERTIFICATE_BASE64" "$ios_p12"
+    set_secret_base64_file "IOS_BUILD_CERTIFICATE_BASE64" "$ios_p12" pkcs12
     read -rsp "IOS_P12_PASSWORD: " ios_p12_pass
     echo
     if [[ -n "$ios_p12_pass" ]]; then
@@ -181,12 +220,12 @@ if [[ "${ans:-N}" =~ ^[Yy]$ ]]; then
 
   read -rp "Path to iOS App Store .mobileprovision: " ios_profile
   if [[ -n "$ios_profile" ]]; then
-    set_secret_base64_file "IOS_PROVISION_PROFILE_BASE64" "$ios_profile"
+    set_secret_base64_file "IOS_PROVISION_PROFILE_BASE64" "$ios_profile" provisioning
   fi
 
   read -rp "Path to iOS Ad-Hoc .mobileprovision (optional, for Firebase): " ios_adhoc
   if [[ -n "$ios_adhoc" ]]; then
-    set_secret_base64_file "IOS_ADHOC_PROVISION_PROFILE_BASE64" "$ios_adhoc"
+    set_secret_base64_file "IOS_ADHOC_PROVISION_PROFILE_BASE64" "$ios_adhoc" provisioning
   fi
 
   prompt_text_secret "APPLE_TEAM_ID" "APPLE_TEAM_ID (10-char Team ID)"
@@ -203,7 +242,7 @@ read -rp "Configure macOS signing secrets? [y/N]: " ans
 if [[ "${ans:-N}" =~ ^[Yy]$ ]]; then
   read -rp "Path to macOS .p12 certificate: " mac_p12
   if [[ -n "$mac_p12" ]]; then
-    set_secret_base64_file "MACOS_BUILD_CERTIFICATE_BASE64" "$mac_p12"
+    set_secret_base64_file "MACOS_BUILD_CERTIFICATE_BASE64" "$mac_p12" pkcs12
     read -rsp "MACOS_P12_PASSWORD: " mac_p12_pass
     echo
     if [[ -n "$mac_p12_pass" ]]; then
@@ -214,7 +253,7 @@ if [[ "${ans:-N}" =~ ^[Yy]$ ]]; then
   prompt_text_secret "MACOS_SIGNING_IDENTITY" "MACOS_SIGNING_IDENTITY (e.g. Developer ID Application: ...)"
   read -rp "Path to macOS Installer .p12 (optional, Mac App Store only): " mac_inst_p12
   if [[ -n "$mac_inst_p12" ]]; then
-    set_secret_base64_file "MACOS_INSTALLER_CERTIFICATE_BASE64" "$mac_inst_p12"
+    set_secret_base64_file "MACOS_INSTALLER_CERTIFICATE_BASE64" "$mac_inst_p12" pkcs12
   fi
   prompt_text_secret "MACOS_INSTALLER_SIGNING_IDENTITY" "MACOS_INSTALLER_SIGNING_IDENTITY (optional)"
   echo
@@ -227,7 +266,7 @@ if [[ "${ans:-N}" =~ ^[Yy]$ ]]; then
   prompt_text_secret "APP_STORE_CONNECT_ISSUER_ID" "APP_STORE_CONNECT_ISSUER_ID"
   read -rp "Path to AuthKey_<ID>.p8 file: " asc_p8
   if [[ -n "$asc_p8" ]]; then
-    set_secret_base64_file "APP_STORE_CONNECT_API_KEY_BASE64" "$asc_p8"
+    set_secret_base64_file "APP_STORE_CONNECT_API_KEY_BASE64" "$asc_p8" p8
   fi
   echo
 fi
