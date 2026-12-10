@@ -14,7 +14,8 @@ plugins {
 // Prefer the standard Flutter key.properties (gitignored), fall back to the
 // legacy keystore.properties file.
 val keyPropertiesFile = rootProject.file("key.properties")
-val keystorePropertiesFile = if (keyPropertiesFile.exists()) keyPropertiesFile else rootProject.file("keystore.properties")
+val keystorePropertiesFile =
+    if (keyPropertiesFile.exists()) keyPropertiesFile else rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         load(FileInputStream(keystorePropertiesFile))
@@ -69,47 +70,26 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            if (keystorePropertiesFile.exists()) {
-                // Resolve storeFile relative to the android/ project dir. CI writes
-                // `storeFile=upload-keystore.jks` and places it in app/, so also try app/.
-                val storeFilePath = keystoreProperties.getProperty("storeFile")
-                val resolvedStoreFile = if (storeFilePath != null) {
-                    val configured = rootProject.file(storeFilePath)
-                    if (configured.exists()) configured else rootProject.file("app/$storeFilePath")
-                } else {
-                    rootProject.file("app/upload-keystore.jks")
-                }
-
-                if (resolvedStoreFile.exists()) {
-                    storeFile = resolvedStoreFile
-                    storePassword = keystoreProperties.getProperty("storePassword")
-                    keyAlias = keystoreProperties.getProperty("keyAlias")
-                    keyPassword = keystoreProperties.getProperty("keyPassword")
-                } else {
-                    println("⚠️ Keystore file not found at ${resolvedStoreFile.path}. Release build will be unsigned.")
-                }
-            } else {
-                println("⚠️ Keystore properties not found. Release build will be unsigned.")
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
     }
 
     buildTypes {
         release {
-            val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile?.exists() == true) {
-                signingConfig = releaseSigning
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                // Falls back to debug signing locally when key.properties is absent.
+                signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
     }
-
 }
 
 flutter {
