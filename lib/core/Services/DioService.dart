@@ -38,7 +38,7 @@ class DioService {
 
         onError: (error, handler) async {
           /// Token expired
-          print("Status Code: ${error.response?.data}");
+          log("Status Code: ${error.response?.data}");
           if (error.response?.statusCode == 500) {
             final token = await refreshToken();
 

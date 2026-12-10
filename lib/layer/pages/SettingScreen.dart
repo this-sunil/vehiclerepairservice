@@ -68,27 +68,25 @@ class _SettingScreenState extends State<SettingScreen> with CustomHelperMixin {
               insetPadding: .zero,
               contentPadding: .zero,
               title: TranslateText("Change App Language"),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: languages.map((lang) {
-                  return RadioListTile<String>(
-                    value: lang['code'].toString(),
-                    groupValue: selectedCode,
-                    title: TranslateText(lang['label'].toString()),
-                    onChanged: (value) async {
-                      setState(() {
-                        selectedCode = value;
-                      });
-                      await Storage.instance
-                          .setLanguage(selectedCode.toString())
-                          .whenComplete(() {
-                            if (mounted) {
-                              context.pushAndRemoveUntil(AppRoute.dashboard);
-                            }
-                          });
-                    },
-                  );
-                }).toList(),
+              content: RadioGroup<String>(
+                groupValue: selectedCode,
+                onChanged: (value) async {
+                  setState(() {
+                    selectedCode = value;
+                  });
+                  await Storage.instance.setLanguage(selectedCode.toString());
+                  if (!context.mounted) return;
+                  context.pushAndRemoveUntil(AppRoute.dashboard);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: languages.map((lang) {
+                    return RadioListTile<String>(
+                      value: lang['code'].toString(),
+                      title: TranslateText(lang['label'].toString()),
+                    );
+                  }).toList(),
+                ),
               ),
             );
           },

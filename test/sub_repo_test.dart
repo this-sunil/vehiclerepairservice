@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehicle_repair_service/domain/Repository/SubscriptionRepo.dart';
 import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
@@ -24,10 +25,10 @@ void main() {
       'token':
           "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODg1MDY5NDksImV4cCI6MTc4ODUwODc0OX0.NdnrDnHGukAdiiC5GVc8VwAYwIbhLIydy9O32x4R3WA",
     });
-    print("==================================");
+    debugPrint("==================================");
     baseUrl = dotenv.env["BASE_URL"].toString();
-    print(baseUrl);
-    print("==================================");
+    debugPrint(baseUrl);
+    debugPrint("==================================");
     subscriptionRepo = SubscriptionRepo();
   });
 
@@ -43,11 +44,11 @@ void main() {
         body: {},
       );
 
-      print("============Fetch Service Api==============");
+      debugPrint("============Fetch Service Api==============");
       final output = JsonEncoder.withIndent(
         " ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
   });
 }

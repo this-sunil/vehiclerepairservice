@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehicle_repair_service/domain/Repository/BookRepository.dart';
 import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
@@ -20,10 +21,10 @@ void main() {
   late String baseUrl;
   setUpAll(() async {
     await dotenv.load(fileName: '.env');
-    print("=============================");
+    debugPrint("=============================");
     baseUrl = dotenv.env["BASE_URL"].toString();
-    print(baseUrl);
-    print("=============================");
+    debugPrint(baseUrl);
+    debugPrint("=============================");
     FlutterSecureStorage.setMockInitialValues({
       'key': "35",
       'token':
@@ -56,11 +57,11 @@ void main() {
         }),
       );
 
-      print('========== BOOK APPOINTMENT ===========');
+      debugPrint('========== BOOK APPOINTMENT ===========');
       final output = const JsonEncoder.withIndent(
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
 
     test("Fetch Slot History", () async {
@@ -75,11 +76,11 @@ void main() {
         },
         body: FormData.fromMap({"uid": id, "page": 1}),
       );
-      print("==========Fetch Book Repository =========");
+      debugPrint("==========Fetch Book Repository =========");
       final output = JsonEncoder.withIndent(
         " ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
   });
 }

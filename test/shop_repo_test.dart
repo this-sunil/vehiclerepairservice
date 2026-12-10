@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehicle_repair_service/domain/Repository/SearchShopRepository.dart';
 import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
@@ -24,10 +25,10 @@ void main() {
       'token':
           "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImlhdCI6MTc4ODUyNTI2NiwiZXhwIjoxNzg4NTI3MDY2fQ.5oFWIzhoXo2h6NG1lD8yhWzv2SPpEj1RpralNcusv9Y",
     });
-    print("==================================");
+    debugPrint("==================================");
     baseUrl = dotenv.env["BASE_URL"].toString();
-    print(baseUrl);
-    print("==================================");
+    debugPrint(baseUrl);
+    debugPrint("==================================");
     searchShopRepo = SearchShopRepo();
   });
 
@@ -43,11 +44,11 @@ void main() {
         body: {"page": 1, "city": "Pune"},
       );
 
-      print("============Fetch Service Api==============");
+      debugPrint("============Fetch Service Api==============");
       final output = JsonEncoder.withIndent(
         " ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
   });
 }

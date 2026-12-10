@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehicle_repair_service/domain/Repository/SettingRepository.dart';
 import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
@@ -24,9 +25,9 @@ void main() {
       'token':
           "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODg1MDY5NDksImV4cCI6MTc4ODUwODc0OX0.NdnrDnHGukAdiiC5GVc8VwAYwIbhLIydy9O32x4R3WA",
     });
-    print("===================");
-    print(baseUrl);
-    print("===================");
+    debugPrint("===================");
+    debugPrint(baseUrl);
+    debugPrint("===================");
     repository = SettingRepository();
   });
 
@@ -40,11 +41,11 @@ void main() {
         header: {"Authorization": "Bearer $token"},
         body: {"id": id},
       );
-      print("=============Fetch Setting==============");
+      debugPrint("=============Fetch Setting==============");
       final output = const JsonEncoder.withIndent(
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
   });
 }

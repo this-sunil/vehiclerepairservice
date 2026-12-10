@@ -27,9 +27,9 @@ void main() {
           "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODg1MDY5NDksImV4cCI6MTc4ODUwODc0OX0.NdnrDnHGukAdiiC5GVc8VwAYwIbhLIydy9O32x4R3WA",
     });
     baseUrl = dotenv.env['BASE_URL'].toString();
-    print('======================================');
-    print('BASE URL: $baseUrl');
-    print('======================================');
+    debugPrint('======================================');
+    debugPrint('BASE URL: $baseUrl');
+    debugPrint('======================================');
   });
 
   setUp(() {
@@ -48,14 +48,14 @@ void main() {
         },
       );
 
-      print('\n ========== CATEGORY RESULT ==========\n');
+      debugPrint('\n ========== CATEGORY RESULT ==========\n');
 
       final output = JsonEncoder.withIndent(
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
 
       if (kDebugMode) {
-        print(output);
+        debugPrint(output);
       }
     });
   });

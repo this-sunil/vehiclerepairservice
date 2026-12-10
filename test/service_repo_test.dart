@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehicle_repair_service/domain/Repository/ServiceRepository.dart';
 import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
@@ -26,10 +27,10 @@ void main() {
       'token':
           "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImlhdCI6MTc4ODUyNTI2NiwiZXhwIjoxNzg4NTI3MDY2fQ.5oFWIzhoXo2h6NG1lD8yhWzv2SPpEj1RpralNcusv9Y",
     });
-    print("==================================");
+    debugPrint("==================================");
     baseUrl = dotenv.env["BASE_URL"].toString();
-    print(baseUrl);
-    print("==================================");
+    debugPrint(baseUrl);
+    debugPrint("==================================");
     serviceRepository = ServiceRepository();
   });
 
@@ -45,11 +46,11 @@ void main() {
         body: FormData.fromMap({"page": 1}),
       );
 
-      print("============Fetch Service Api==============");
+      debugPrint("============Fetch Service Api==============");
       final output = JsonEncoder.withIndent(
         " ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
 
     test("Search Service Api", () async {
@@ -62,11 +63,11 @@ void main() {
           "Authorization": "Bearer $token",
         },
       );
-      print("============Search Service Api==============");
+      debugPrint("============Search Service Api==============");
       final output = JsonEncoder.withIndent(
         " ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
-      print(output);
+      debugPrint(output);
     });
   });
 }

@@ -25,9 +25,9 @@ void main() {
 
     baseUrl = dotenv.env['BASE_URL'].toString();
 
-    print('======================================');
-    print('BASE URL: $baseUrl');
-    print('======================================');
+    debugPrint('======================================');
+    debugPrint('BASE URL: $baseUrl');
+    debugPrint('======================================');
   });
 
   setUp(() {
@@ -44,7 +44,7 @@ void main() {
           'pass': 'abhinav@9870',
         },
       );
-      print('\n ========== REGISTER RESULT ==========\n');
+      debugPrint('\n ========== REGISTER RESULT ==========\n');
       result.fold((l)=>{}, (r){
         Storage.instance.setToken(r.result?.token.toString()??'');
         Storage.instance.setUId(r.result?.result?.id.toString()??"");
@@ -53,7 +53,7 @@ void main() {
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
-        print(output);
+        debugPrint(output);
       }
 
 
@@ -66,7 +66,7 @@ void main() {
         body: {'phone': '9887675778', 'pass': 'abhinav@9870'},
       );
 
-      print('\n ========== LOGIN RESULT ==========\n');
+      debugPrint('\n ========== LOGIN RESULT ==========\n');
       result.fold((l)=>{}, (r){
         Storage.instance.setToken(r.result?.token.toString()??'');
         Storage.instance.setUId(r.result?.result?.id.toString()??"");
@@ -75,7 +75,7 @@ void main() {
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
-        print(output);
+        debugPrint(output);
       }
     });
   });
@@ -92,12 +92,12 @@ void main() {
         body: {'id':id},
       );
 
-      print('========== FETCH PROFILE RESULT=>$token ==========');
+      debugPrint('========== FETCH PROFILE RESULT=>$token ==========');
       final output = JsonEncoder.withIndent(
         "  ",
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
-        print(output);
+        debugPrint(output);
       }
 
     });
@@ -120,7 +120,7 @@ void main() {
         body: body,
       );
 
-      print('\n ========== UPDATE PROFILE RESULT ========== \n');
+      debugPrint('\n ========== UPDATE PROFILE RESULT ========== \n');
       result.fold((l){}, (r){
         Storage.instance.setToken(r.result?.token.toString()??'');
         Storage.instance.setUId(r.result?.result?.id.toString()??"");
@@ -130,7 +130,7 @@ void main() {
         "  "
       ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
-        print(output);
+        debugPrint(output);
       }
     });
   });
