@@ -42,9 +42,9 @@ env:
   FLUTTER_VERSION: '3.50.2'
   FLUTTER_CHANNEL: 'stable'
   JAVA_VERSION: '17'
-  ANDROID_PACKAGE_NAME: 'com.brand.vehiclerepairservice'
-  IOS_BUNDLE_ID: 'com.brand.vehiclerepairservice'
-  MACOS_APP_NAME: 'vehicle_repair_service'
+  ANDROID_PACKAGE_NAME: 'com.brand.trade'
+  IOS_BUNDLE_ID: 'com.brand.trade'
+  MACOS_APP_NAME: 'trade'
 
 # Required / Optional Repository Secrets:
 #
@@ -92,17 +92,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare .env
-        shell: bash
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then
-              cp .env.example .env
-            else
-              touch .env
-            fi
-          fi
-
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -114,7 +103,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          PUBSPEC_VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | tr -d "'\"")
+          PUBSPEC_VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
           DEFAULT_NAME="${PUBSPEC_VERSION%%+*}"
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG_NAME="${{ github.ref_name }}"
@@ -142,17 +131,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Prepare .env
-        shell: bash
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then
-              cp .env.example .env
-            else
-              touch .env
-            fi
-          fi
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
@@ -253,7 +231,7 @@ jobs:
       - name: Cleanup Android signing files
         if: always()
         shell: bash
-        run: rm -f android/app/upload-keystore.jks android/upload-keystore.jks android/key.properties
+        run: rm -f android/app/upload-keystore.jks android/key.properties
 
   build_and_deploy_ios:
     name: Build & Deploy iOS
@@ -262,17 +240,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Prepare .env
-        shell: bash
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then
-              cp .env.example .env
-            else
-              touch .env
-            fi
-          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -335,8 +302,25 @@ jobs:
           fi
           cp "$RUNNER_TEMP/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"${APPSTORE_UUID}.mobileprovision"
 
-          printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>method</key>\n  <string>app-store-connect</string>\n  <key>signingStyle</key>\n  <string>manual</string>\n  <key>teamID</key>\n  <string>%s</string>\n  <key>provisioningProfiles</key>\n  <dict>\n    <key>%s</key>\n    <string>%s</string>\n  </dict>\n</dict>\n</plist>\n' \
-            "$TEAM_ID" "$IOS_BUNDLE_ID" "$APPSTORE_NAME" > "$RUNNER_TEMP/ExportOptionsAppStore.plist"
+          cat <<EOF > "$RUNNER_TEMP/ExportOptionsAppStore.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${IOS_BUNDLE_ID}</key>
+              <string>${APPSTORE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
 
           if [[ -n "$IOS_ADHOC_PROVISION_PROFILE_BASE64" ]]; then
             printf '%s' "$IOS_ADHOC_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
@@ -345,8 +329,25 @@ jobs:
             ADHOC_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/adhoc_profile.plist")
             cp "$RUNNER_TEMP/adhoc.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"${ADHOC_UUID}.mobileprovision"
 
-            printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>method</key>\n  <string>ad-hoc</string>\n  <key>signingStyle</key>\n  <string>manual</string>\n  <key>teamID</key>\n  <string>%s</string>\n  <key>provisioningProfiles</key>\n  <dict>\n    <key>%s</key>\n    <string>%s</string>\n  </dict>\n</dict>\n</plist>\n' \
-              "$TEAM_ID" "$IOS_BUNDLE_ID" "$ADHOC_NAME" > "$RUNNER_TEMP/ExportOptionsAdHoc.plist"
+            cat <<EOF > "$RUNNER_TEMP/ExportOptionsAdHoc.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>ad-hoc</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${IOS_BUNDLE_ID}</key>
+              <string>${ADHOC_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
             echo "adhoc_ready=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -388,9 +389,8 @@ jobs:
               -exportOptionsPlist "$RUNNER_TEMP/ExportOptionsAdHoc.plist" \
               -exportPath build/ios/ipa-adhoc
             ADHOC_IPA=$(find build/ios/ipa-adhoc -maxdepth 1 -name '*.ipa' | head -n 1)
-            TARGET_IPA="build/ios/ipa-adhoc/${MACOS_APP_NAME}.ipa"
-            if [[ -n "$ADHOC_IPA" && "$ADHOC_IPA" != "$TARGET_IPA" ]]; then
-              mv "$ADHOC_IPA" "$TARGET_IPA"
+            if [[ "$ADHOC_IPA" != "build/ios/ipa-adhoc/trade.ipa" ]]; then
+              mv "$ADHOC_IPA" build/ios/ipa-adhoc/trade.ipa
             fi
           fi
 
@@ -414,7 +414,7 @@ jobs:
           appId: ${{ secrets.FIREBASE_IOS_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
-          file: build/ios/ipa-adhoc/${{ env.MACOS_APP_NAME }}.ipa
+          file: build/ios/ipa-adhoc/trade.ipa
           releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
 
       - name: Deploy iOS IPA to TestFlight / App Store Connect
@@ -453,17 +453,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Prepare .env
-        shell: bash
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then
-              cp .env.example .env
-            else
-              touch .env
-            fi
-          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -544,7 +533,7 @@ jobs:
         run: |
           APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
           DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
-          hdiutil create -volname "Vehicle Repair Service" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+          hdiutil create -volname "Trade" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
 
       - name: Notarize and staple macOS DMG
         if: >-
@@ -680,6 +669,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}+{1}', needs.analyze_and_test.outputs.build_name, needs.analyze_and_test.outputs.build_number) }}
-          name: "Vehicle Repair Service v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
+          name: "Trade v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
           generate_release_notes: true
           files: release-assets/dist/*
