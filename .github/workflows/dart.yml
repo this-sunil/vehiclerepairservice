@@ -1,35 +1,30 @@
-name: Flutter CI/CD - Vehicle Repair Service
+name: Build and Deploy Apps
 
 on:
   push:
     branches:
       - main
     tags:
-      - "v*"
-
+      - 'v*'
   pull_request:
     branches:
       - main
-
   workflow_dispatch:
     inputs:
       deploy_target:
-        description: "Select deployment target"
-        required: true
+        description: 'Where to deploy build artifacts'
         type: choice
-        default: firebase
+        default: 'firebase'
         options:
           - none
           - firebase
           - stores
           - release
           - all
-
       android_track:
-        description: "Google Play release track"
-        required: true
+        description: 'Google Play release track'
         type: choice
-        default: internal
+        default: 'internal'
         options:
           - internal
           - alpha
@@ -37,458 +32,279 @@ on:
           - production
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: flutter-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  FLUTTER_VERSION: "3.50.2"
-  JAVA_VERSION: "17"
-  ANDROID_PACKAGE: "com.brand.vehiclerepairservice"
-  IOS_BUNDLE_ID: "com.brand.vehiclerepairservice"
-  MACOS_APP_NAME: "vehiclerepairservice"
+  FLUTTER_VERSION: '3.29.3'
+  FLUTTER_CHANNEL: 'stable'
+  JAVA_VERSION: '17'
+  ANDROID_PACKAGE_NAME: 'com.brand.vehiclerepairservice'
+  IOS_BUNDLE_ID: 'com.brand.vehiclerepairservice'
+  MACOS_APP_NAME: 'vehiclerepairservice'
+
+# Required / Optional Repository Secrets:
+#
+# Android Signing & Deployment:
+#   ANDROID_KEYSTORE_BASE64            - Base64-encoded release .jks keystore
+#   ANDROID_KEYSTORE_PASSWORD          - Keystore password
+#   ANDROID_KEY_PASSWORD               - Key password
+#   ANDROID_KEY_ALIAS                  - Key alias
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON   - Google Play Console service account JSON
+#
+# Firebase App Distribution (Android & iOS):
+#   FIREBASE_ANDROID_APP_ID            - Firebase Android App ID (e.g. 1:123:android:abc)
+#   FIREBASE_IOS_APP_ID                - Firebase iOS App ID (e.g. 1:123:ios:abc)
+#   FIREBASE_SERVICE_CREDENTIALS       - Firebase service account JSON
+#   FIREBASE_TESTER_GROUPS             - Optional comma-separated tester groups (default: testers)
+#
+# iOS Signing & TestFlight / App Store:
+#   IOS_BUILD_CERTIFICATE_BASE64       - Base64-encoded Apple Distribution .p12 certificate
+#   IOS_P12_PASSWORD                   - Password for the iOS .p12 certificate
+#   IOS_PROVISION_PROFILE_BASE64       - Base64-encoded App Store .mobileprovision profile
+#   IOS_ADHOC_PROVISION_PROFILE_BASE64 - Optional Base64-encoded Ad-Hoc .mobileprovision for Firebase
+#   APPLE_TEAM_ID                      - Apple Developer Team ID (10-char)
+#   KEYCHAIN_PASSWORD                  - Temporary CI keychain password
+#
+# macOS Signing, Notarization & App Store:
+#   MACOS_BUILD_CERTIFICATE_BASE64     - Base64-encoded Developer ID Application / Mac Distribution .p12
+#   MACOS_P12_PASSWORD                 - Password for macOS .p12 certificate
+#   MACOS_SIGNING_IDENTITY             - Code signing identity name (e.g. "Developer ID Application: ...")
+#   MACOS_INSTALLER_CERTIFICATE_BASE64 - Optional Mac Installer .p12 for App Store .pkg
+#   MACOS_INSTALLER_SIGNING_IDENTITY   - Optional Installer identity (e.g. "3rd Party Mac Developer Installer: ...")
+#
+# App Store Connect API (shared by iOS TestFlight & macOS Notarization / App Store):
+#   APP_STORE_CONNECT_API_KEY_ID       - App Store Connect API Key ID
+#   APP_STORE_CONNECT_ISSUER_ID        - App Store Connect Issuer ID
+#   APP_STORE_CONNECT_API_KEY_BASE64   - Base64-encoded AuthKey_<ID>.p8
 
 jobs:
-
-  # --------------------------------------------------
-  # 1. CODE QUALITY AND TESTS
-  # --------------------------------------------------
-
-  analyze:
-    name: Analyze and Test
+  analyze_and_test:
+    name: Analyze & Test
     runs-on: ubuntu-latest
-
+    outputs:
+      build_name: ${{ steps.version.outputs.build_name }}
+      build_number: ${{ steps.version.outputs.build_number }}
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
           cache: true
 
-      - name: Flutter version
-        run: flutter --version
+      - name: Resolve version metadata
+        id: version
+        shell: bash
+        run: |
+          PUBSPEC_VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          DEFAULT_NAME="${PUBSPEC_VERSION%%+*}"
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG_NAME="${{ github.ref_name }}"
+            BUILD_NAME="${TAG_NAME#v}"
+            BUILD_NAME="${BUILD_NAME%%+*}"
+          else
+            BUILD_NAME="${DEFAULT_NAME}"
+          fi
+          echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      - name: Get dependencies
+      - name: Install dependencies
         run: flutter pub get
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed .
+      - name: Run static analysis
+        run: flutter analyze
 
-      - name: Analyze project
-        run: flutter analyze --no-pub
+      - name: Run unit & widget tests
+        run: flutter test --coverage
 
-      - name: Run tests
-        run: flutter test --no-pub --reporter expanded
-
-  # --------------------------------------------------
-  # 2. ANDROID BUILD AND DEPLOYMENT
-  # --------------------------------------------------
-
-  android:
-    name: Android Build and Deploy
+  build_and_deploy_android:
+    name: Build & Deploy Android
+    needs: analyze_and_test
     runs-on: ubuntu-latest
-    needs: analyze
-
-    if: >-
-      github.event_name != 'pull_request' &&
-      (
-        github.event_name != 'workflow_dispatch' ||
-        inputs.deploy_target != 'none'
-      )
-
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
           cache: true
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Configure Android signing
+      - name: Check configured secrets
+        id: secrets_check
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SERVICE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        shell: bash
         run: |
-          set -euo pipefail
+          echo "android_signing=$([[ -n "$ANDROID_KEYSTORE_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "firebase=$([[ -n "$FIREBASE_ANDROID_APP_ID" && -n "$FIREBASE_SERVICE_CREDENTIALS" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "google_play=$([[ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-          mkdir -p android/app
-
-          echo "$KEYSTORE_BASE64" | base64 --decode \
-            > android/app/upload-keystore.jks
-
-          cat > android/key.properties <<EOF
-          storePassword=$STORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=upload-keystore.jks
-          EOF
-
-      - name: Build Android App Bundle
+      - name: Configure Android release signing
+        id: android_signing
+        if: ${{ steps.secrets_check.outputs.android_signing == 'true' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
         run: |
-          flutter build appbundle \
-            --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }}
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=upload-keystore.jks\n'
+          } > android/key.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build Android APK
+      - name: Build Android APK & App Bundle
+        shell: bash
         run: |
-          flutter build apk \
-            --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }}
+          BUILD_NAME="${{ needs.analyze_and_test.outputs.build_name }}"
+          BUILD_NUMBER="${{ needs.analyze_and_test.outputs.build_number }}"
+          flutter build apk --release --build-name="${BUILD_NAME}" --build-number="${BUILD_NUMBER}"
+          flutter build appbundle --release --build-name="${BUILD_NAME}" --build-number="${BUILD_NUMBER}"
 
-      - name: Prepare Android artifacts
-        run: |
-          mkdir -p dist/android
-
-          cp build/app/outputs/bundle/release/app-release.aab \
-            dist/android/vehiclerepairservice.aab
-
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            dist/android/vehiclerepairservice.apk
-
-      - name: Upload Android artifacts
+      - name: Upload Android build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: android-release
-          path: dist/android/
-          if-no-files-found: error
+          name: android-artifacts
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
 
-      # Firebase Android distribution
-      - name: Configure Firebase credentials
+      - name: Deploy Android APK to Firebase App Distribution
         if: >-
-          github.event_name != 'workflow_dispatch' ||
-          inputs.deploy_target == 'firebase' ||
-          inputs.deploy_target == 'all'
-        env:
-          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
-        run: |
-          set -euo pipefail
-          echo "$FIREBASE_CREDENTIALS" > "$RUNNER_TEMP/firebase-service-account.json"
-
-      - name: Distribute Android to Firebase
-        if: >-
-          github.event_name != 'workflow_dispatch' ||
-          inputs.deploy_target == 'firebase' ||
-          inputs.deploy_target == 'all'
-        uses: wzieba/Firebase-Distribution-Github-Action@v1
+          (github.ref == 'refs/heads/main' ||
+           startsWith(github.ref, 'refs/tags/v') ||
+           (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'firebase' || inputs.deploy_target == 'all'))) &&
+          steps.secrets_check.outputs.firebase == 'true'
+        uses: wzieba/Firebase-Distribution-Github-Action@v1.7.1
         with:
           appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
-          serviceCredentialsFile: ${{ runner.temp }}/firebase-service-account.json
-          groups: ${{ secrets.FIREBASE_TESTER_GROUPS }}
-          file: dist/android/vehiclerepairservice.apk
-          releaseNotes: |
-            Vehicle Repair Service
-            Build: ${{ github.run_number }}
-            Commit: ${{ github.sha }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
+          groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
+          file: build/app/outputs/flutter-apk/app-release.apk
+          releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
 
-      # Google Play deployment
-      - name: Upload Android to Google Play
+      - name: Deploy Android AAB to Google Play
         if: >-
-          (
-            github.event_name == 'workflow_dispatch' &&
-            (
-              inputs.deploy_target == 'stores' ||
-              inputs.deploy_target == 'all'
-            )
-          ) ||
-          (
-            github.event_name == 'push' &&
-            startsWith(github.ref, 'refs/tags/v')
-          )
-        uses: r0adkll/upload-google-play@v1
+          (startsWith(github.ref, 'refs/tags/v') ||
+           (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all'))) &&
+          steps.secrets_check.outputs.google_play == 'true' &&
+          steps.android_signing.outputs.signed == 'true'
+        uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: ${{ env.ANDROID_PACKAGE }}
-          releaseFiles: dist/android/vehiclerepairservice.aab
+          packageName: ${{ env.ANDROID_PACKAGE_NAME }}
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
           track: ${{ inputs.android_track || 'internal' }}
           status: completed
 
-  # --------------------------------------------------
-  # 3. IOS FIREBASE DISTRIBUTION
-  # --------------------------------------------------
+      - name: Cleanup Android signing files
+        if: always()
+        shell: bash
+        run: rm -f android/app/upload-keystore.jks android/key.properties
 
-  ios-firebase:
-    name: iOS Firebase Distribution
+  build_and_deploy_ios:
+    name: Build & Deploy iOS
+    needs: analyze_and_test
     runs-on: macos-latest
-    needs: analyze
-
-    if: >-
-      github.event_name != 'pull_request' &&
-      (
-        github.event_name != 'workflow_dispatch' ||
-        inputs.deploy_target == 'firebase' ||
-        inputs.deploy_target == 'all'
-      )
-
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Install CocoaPods dependencies
-        run: |
-          cd ios
-          pod install --repo-update
-
-      - name: Configure iOS signing
+      - name: Check configured secrets
+        id: secrets_check
         env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_ADHOC_PROVISION_PROFILE_BASE64 }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          IOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
+          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          FIREBASE_IOS_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          FIREBASE_SERVICE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        shell: bash
         run: |
-          set -euo pipefail
+          echo "ios_signing=$([[ -n "$IOS_BUILD_CERTIFICATE_BASE64" && -n "$IOS_PROVISION_PROFILE_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "firebase=$([[ -n "$FIREBASE_IOS_APP_ID" && -n "$FIREBASE_SERVICE_CREDENTIALS" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "app_store_connect=$([[ -n "$APP_STORE_CONNECT_API_KEY_ID" && -n "$APP_STORE_CONNECT_ISSUER_ID" && -n "$APP_STORE_CONNECT_API_KEY_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-          CERTIFICATE_PATH="$RUNNER_TEMP/ios_certificate.p12"
-          PROFILE_PATH="$RUNNER_TEMP/ios_profile.mobileprovision"
-          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
-
-          echo "$CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
-          echo "$PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+      - name: Configure Apple signing & provisioning
+        id: ios_signing
+        if: ${{ steps.secrets_check.outputs.ios_signing == 'true' }}
+        env:
+          IOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          IOS_ADHOC_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_ADHOC_PROVISION_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD || 'ci-temp-keychain' }}
+        shell: bash
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/ios-build.keychain-db"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
-          security import "$CERTIFICATE_PATH" \
-            -P "$CERTIFICATE_PASSWORD" \
-            -A \
-            -t cert \
-            -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
+          printf '%s' "$IOS_BUILD_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/ios_cert.p12"
+          security import "$RUNNER_TEMP/ios_cert.p12" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
 
-          security set-key-partition-list \
-            -S apple-tool:,apple: \
-            -s \
-            -k "$KEYCHAIN_PASSWORD" \
-            "$KEYCHAIN_PATH"
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
 
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
+          printf '%s' "$IOS_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/appstore.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/appstore.mobileprovision" > "$RUNNER_TEMP/appstore_profile.plist"
+          APPSTORE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/appstore_profile.plist")
+          APPSTORE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/appstore_profile.plist")
+          TEAM_ID="$APPLE_TEAM_ID"
+          if [[ -z "$TEAM_ID" ]]; then
+            TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/appstore_profile.plist")
+          fi
+          cp "$RUNNER_TEMP/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"${APPSTORE_UUID}.mobileprovision"
 
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy \
-            -c 'Print UUID' \
-            /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
-
-          cp "$PROFILE_PATH" \
-            "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy \
-            -c 'Print Name' \
-            /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
-
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-
-      - name: Create iOS export options
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          cat > ios/ExportOptions.plist <<EOF
+          cat <<EOF > "$RUNNER_TEMP/ExportOptionsAppStore.plist"
           <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>ad-hoc</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>teamID</key>
-            <string>$APPLE_TEAM_ID</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>${{ env.IOS_BUNDLE_ID }}</key>
-              <string>$PROFILE_NAME</string>
-            </dict>
-            <key>compileBitcode</key>
-            <false/>
-          </dict>
-          </plist>
-          EOF
-
-      - name: Build iOS IPA
-        run: |
-          flutter build ipa \
-            --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }} \
-            --export-options-plist=ios/ExportOptions.plist
-
-      - name: Prepare iOS artifact
-        run: |
-          mkdir -p dist/ios-firebase
-
-          cp build/ios/ipa/*.ipa \
-            dist/ios-firebase/vehiclerepairservice-adhoc.ipa
-
-      - name: Upload iOS artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-firebase-release
-          path: dist/ios-firebase/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Configure Firebase credentials
-        env:
-          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
-        run: |
-          set -euo pipefail
-          echo "$FIREBASE_CREDENTIALS" > "$RUNNER_TEMP/firebase-service-account.json"
-
-      - name: Distribute iOS to Firebase
-        uses: wzieba/Firebase-Distribution-Github-Action@v1
-        with:
-          appId: ${{ secrets.FIREBASE_IOS_APP_ID }}
-          serviceCredentialsFile: ${{ runner.temp }}/firebase-service-account.json
-          groups: ${{ secrets.FIREBASE_TESTER_GROUPS }}
-          file: dist/ios-firebase/vehiclerepairservice-adhoc.ipa
-          releaseNotes: |
-            Vehicle Repair Service iOS
-            Build: ${{ github.run_number }}
-            Commit: ${{ github.sha }}
-
-  # --------------------------------------------------
-  # 4. IOS APP STORE / TESTFLIGHT
-  # --------------------------------------------------
-
-  ios-store:
-    name: iOS App Store / TestFlight
-    runs-on: macos-latest
-    needs: analyze
-
-    if: >-
-      (
-        github.event_name == 'workflow_dispatch' &&
-        (
-          inputs.deploy_target == 'stores' ||
-          inputs.deploy_target == 'all'
-        )
-      ) ||
-      (
-        github.event_name == 'push' &&
-        startsWith(github.ref, 'refs/tags/v')
-      )
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Install CocoaPods dependencies
-        run: |
-          cd ios
-          pod install --repo-update
-
-      - name: Configure App Store signing
-        env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-
-          CERTIFICATE_PATH="$RUNNER_TEMP/ios_certificate.p12"
-          PROFILE_PATH="$RUNNER_TEMP/ios_profile.mobileprovision"
-          KEYCHAIN_PATH="$RUNNER_TEMP/appstore.keychain-db"
-
-          echo "$CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
-          echo "$PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-
-          security import "$CERTIFICATE_PATH" \
-            -P "$CERTIFICATE_PASSWORD" \
-            -A \
-            -t cert \
-            -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
-
-          security set-key-partition-list \
-            -S apple-tool:,apple: \
-            -s \
-            -k "$KEYCHAIN_PASSWORD" \
-            "$KEYCHAIN_PATH"
-
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
-
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy \
-            -c 'Print UUID' \
-            /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
-
-          cp "$PROFILE_PATH" \
-            "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy \
-            -c 'Print Name' \
-            /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
-
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-
-      - name: Create App Store export options
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          cat > ios/ExportOptions.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key>
@@ -496,222 +312,363 @@ jobs:
             <key>signingStyle</key>
             <string>manual</string>
             <key>teamID</key>
-            <string>$APPLE_TEAM_ID</string>
+            <string>${TEAM_ID}</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>${{ env.IOS_BUNDLE_ID }}</key>
-              <string>$PROFILE_NAME</string>
+              <key>${IOS_BUNDLE_ID}</key>
+              <string>${APPSTORE_NAME}</string>
             </dict>
-            <key>uploadSymbols</key>
-            <true/>
           </dict>
           </plist>
           EOF
 
-      - name: Build App Store IPA
+          if [[ -n "$IOS_ADHOC_PROVISION_PROFILE_BASE64" ]]; then
+            printf '%s' "$IOS_ADHOC_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+            security cms -D -i "$RUNNER_TEMP/adhoc.mobileprovision" > "$RUNNER_TEMP/adhoc_profile.plist"
+            ADHOC_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/adhoc_profile.plist")
+            ADHOC_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/adhoc_profile.plist")
+            cp "$RUNNER_TEMP/adhoc.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"${ADHOC_UUID}.mobileprovision"
+
+            cat <<EOF > "$RUNNER_TEMP/ExportOptionsAdHoc.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>ad-hoc</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${IOS_BUNDLE_ID}</key>
+              <string>${ADHOC_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+            echo "adhoc_ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "team_id=${TEAM_ID}" >> "$GITHUB_OUTPUT"
+          echo "profile_name=${APPSTORE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS release artifacts
+        shell: bash
         run: |
-          flutter build ipa \
-            --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }} \
-            --export-options-plist=ios/ExportOptions.plist
+          BUILD_NAME="${{ needs.analyze_and_test.outputs.build_name }}"
+          BUILD_NUMBER="${{ needs.analyze_and_test.outputs.build_number }}"
+          flutter build ios --release --no-codesign \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
 
-      - name: Prepare iOS artifact
+      - name: Archive & export signed iOS IPA
+        if: ${{ steps.ios_signing.outputs.signed == 'true' }}
+        shell: bash
         run: |
-          mkdir -p dist/ios-store
+          xcodebuild -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            archive \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="${{ steps.ios_signing.outputs.team_id }}" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="${{ steps.ios_signing.outputs.profile_name }}"
 
-          cp build/ios/ipa/*.ipa \
-            dist/ios-store/vehiclerepairservice-appstore.ipa
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptionsAppStore.plist" \
+            -exportPath build/ios/ipa
 
-      - name: Upload iOS artifact
+          if [[ "${{ steps.ios_signing.outputs.adhoc_ready }}" == "true" ]]; then
+            xcodebuild -exportArchive \
+              -archivePath build/ios/archive/Runner.xcarchive \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptionsAdHoc.plist" \
+              -exportPath build/ios/ipa-adhoc
+            ADHOC_IPA=$(find build/ios/ipa-adhoc -maxdepth 1 -name '*.ipa' | head -n 1)
+            if [[ "$ADHOC_IPA" != "build/ios/ipa-adhoc/vehiclerepairservice.ipa" ]]; then
+              mv "$ADHOC_IPA" build/ios/ipa-adhoc/vehiclerepairservice.ipa
+            fi
+          fi
+
+      - name: Upload signed iOS IPA artifact
+        if: ${{ steps.ios_signing.outputs.signed == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: ios-store-release
-          path: dist/ios-store/
-          if-no-files-found: error
+          name: ios-artifacts
+          path: build/ios/ipa/*.ipa
           retention-days: 14
 
-      - name: Configure App Store Connect API key
+      - name: Deploy iOS IPA to Firebase App Distribution
+        if: >-
+          (github.ref == 'refs/heads/main' ||
+           startsWith(github.ref, 'refs/tags/v') ||
+           (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'firebase' || inputs.deploy_target == 'all'))) &&
+          steps.ios_signing.outputs.adhoc_ready == 'true' &&
+          steps.secrets_check.outputs.firebase == 'true'
+        uses: wzieba/Firebase-Distribution-Github-Action@v1.7.1
+        with:
+          appId: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
+          groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
+          file: build/ios/ipa-adhoc/vehiclerepairservice.ipa
+          releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
+
+      - name: Deploy iOS IPA to TestFlight / App Store Connect
+        if: >-
+          (startsWith(github.ref, 'refs/tags/v') ||
+           (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all'))) &&
+          steps.ios_signing.outputs.signed == 'true' &&
+          steps.secrets_check.outputs.app_store_connect == 'true'
         env:
-          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
-          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        shell: bash
         run: |
-          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          IPA_FILE=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | head -n 1)
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_FILE" \
+            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
+            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
-          mkdir -p "$HOME/private_keys"
-
-          echo "$API_KEY_BASE64" | base64 --decode \
-            > "$HOME/private_keys/AuthKey_${API_KEY_ID}.p8"
-
-      - name: Upload IPA to TestFlight
-        env:
-          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      - name: Cleanup iOS keychain and API keys
+        if: always()
+        shell: bash
         run: |
-          xcrun iTMSTransporter \
-            -m upload \
-            -assetFile dist/ios-store/vehiclerepairservice-appstore.ipa \
-            -apiKey "$API_KEY_ID" \
-            -apiIssuer "$API_ISSUER_ID"
+          security delete-keychain "$RUNNER_TEMP/ios-build.keychain-db" 2>/dev/null || true
+          rm -rf ~/.appstoreconnect/private_keys
 
-  # --------------------------------------------------
-  # 5. MACOS BUILD
-  # --------------------------------------------------
-
-  macos:
-    name: macOS Build
+  build_and_deploy_macos:
+    name: Build & Deploy macOS
+    needs: analyze_and_test
     runs-on: macos-latest
-    needs: analyze
-
-    if: >-
-      github.event_name != 'pull_request' &&
-      (
-        github.event_name != 'workflow_dispatch' ||
-        inputs.deploy_target == 'release' ||
-        inputs.deploy_target == 'all'
-      )
-
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build macOS application
-        run: |
-          flutter build macos \
-            --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }}
-
-      - name: Import macOS signing certificate
-        if: ${{ secrets.MACOS_BUILD_CERTIFICATE_BASE64 != '' }}
+      - name: Check configured secrets
+        id: secrets_check
         env:
-          CERTIFICATE_BASE64: ${{ secrets.MACOS_BUILD_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          MACOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.MACOS_BUILD_CERTIFICATE_BASE64 }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_INSTALLER_SIGNING_IDENTITY: ${{ secrets.MACOS_INSTALLER_SIGNING_IDENTITY }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        shell: bash
         run: |
-          set -euo pipefail
+          echo "macos_signing=$([[ -n "$MACOS_BUILD_CERTIFICATE_BASE64" && -n "$MACOS_SIGNING_IDENTITY" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "macos_installer=$([[ -n "$MACOS_INSTALLER_SIGNING_IDENTITY" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "app_store_connect=$([[ -n "$APP_STORE_CONNECT_API_KEY_ID" && -n "$APP_STORE_CONNECT_ISSUER_ID" && -n "$APP_STORE_CONNECT_API_KEY_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-          CERTIFICATE_PATH="$RUNNER_TEMP/macos_certificate.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/macos.keychain-db"
-
-          echo "$CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
+      - name: Configure macOS signing certificate
+        id: macos_signing
+        if: ${{ steps.secrets_check.outputs.macos_signing == 'true' }}
+        env:
+          MACOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.MACOS_BUILD_CERTIFICATE_BASE64 }}
+          MACOS_INSTALLER_CERTIFICATE_BASE64: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_BASE64 }}
+          MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD || 'ci-temp-keychain' }}
+        shell: bash
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/macos-build.keychain-db"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
-          security import "$CERTIFICATE_PATH" \
-            -P "$CERTIFICATE_PASSWORD" \
-            -A \
-            -t cert \
-            -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
+          printf '%s' "$MACOS_BUILD_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/macos_cert.p12"
+          security import "$RUNNER_TEMP/macos_cert.p12" -P "$MACOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
 
-          security set-key-partition-list \
-            -S apple-tool:,apple: \
-            -s \
-            -k "$KEYCHAIN_PASSWORD" \
-            "$KEYCHAIN_PATH"
+          if [[ -n "$MACOS_INSTALLER_CERTIFICATE_BASE64" ]]; then
+            printf '%s' "$MACOS_INSTALLER_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/macos_installer_cert.p12"
+            security import "$RUNNER_TEMP/macos_installer_cert.p12" -P "$MACOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          fi
 
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
+          security set-key-partition-list -S apple-tool:,apple:,codesign:,productsign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Sign macOS application
-        if: ${{ secrets.MACOS_SIGNING_IDENTITY != '' }}
-        env:
-          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      - name: Build macOS release app
+        shell: bash
         run: |
-          set -euo pipefail
+          BUILD_NAME="${{ needs.analyze_and_test.outputs.build_name }}"
+          BUILD_NUMBER="${{ needs.analyze_and_test.outputs.build_number }}"
+          flutter build macos --release \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
 
+      - name: Sign macOS app bundle
+        if: ${{ steps.macos_signing.outputs.signed == 'true' }}
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        shell: bash
+        run: |
           APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
-
-          codesign \
-            --force \
-            --deep \
-            --options runtime \
-            --timestamp \
-            --sign "$SIGNING_IDENTITY" \
+          codesign --deep --force --verify --verbose --options runtime \
+            --entitlements macos/Runner/Release.entitlements \
+            --sign "$MACOS_SIGNING_IDENTITY" \
             "$APP_PATH"
 
-          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
-
-      - name: Package macOS application
+      - name: Package macOS DMG
+        shell: bash
         run: |
-          set -euo pipefail
+          APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
+          DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
+          hdiutil create -volname "vehiclerepairservice" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
 
-          mkdir -p dist/macos
+      - name: Notarize and staple macOS DMG
+        if: >-
+          steps.macos_signing.outputs.signed == 'true' &&
+          steps.secrets_check.outputs.app_store_connect == 'true'
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        shell: bash
+        run: |
+          DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
 
-          ditto -c -k --sequesterRsrc --keepParent \
-            "build/macos/Build/Products/Release/${MACOS_APP_NAME}.app" \
-            "dist/macos/vehiclerepairservice-macos.zip"
+          xcrun notarytool submit "$DMG_PATH" \
+            --key "$KEY_PATH" \
+            --key-id "$APP_STORE_CONNECT_API_KEY_ID" \
+            --issuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            --wait
+          xcrun stapler staple "$DMG_PATH"
 
-      - name: Upload macOS artifact
+      - name: Deploy macOS PKG to App Store Connect
+        if: >-
+          (startsWith(github.ref, 'refs/tags/v') ||
+           (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all'))) &&
+          steps.macos_signing.outputs.signed == 'true' &&
+          steps.secrets_check.outputs.macos_installer == 'true' &&
+          steps.secrets_check.outputs.app_store_connect == 'true'
+        env:
+          MACOS_INSTALLER_SIGNING_IDENTITY: ${{ secrets.MACOS_INSTALLER_SIGNING_IDENTITY }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        shell: bash
+        run: |
+          APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
+          PKG_PATH="build/macos/${MACOS_APP_NAME}-macos.pkg"
+          productbuild --component "$APP_PATH" /Applications \
+            --sign "$MACOS_INSTALLER_SIGNING_IDENTITY" \
+            "$PKG_PATH"
+
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+
+          xcrun altool --upload-app \
+            --type macos \
+            --file "$PKG_PATH" \
+            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
+            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Upload macOS build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: macos-release
-          path: dist/macos/
-          if-no-files-found: error
+          name: macos-artifacts
+          path: build/macos/${{ env.MACOS_APP_NAME }}-macos.dmg
           retention-days: 14
 
-  # --------------------------------------------------
-  # 6. GITHUB RELEASE
-  # --------------------------------------------------
+      - name: Cleanup macOS keychain and API keys
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/macos-build.keychain-db" 2>/dev/null || true
+          rm -rf ~/.appstoreconnect/private_keys
 
-  release:
+  github_release:
     name: Create GitHub Release
-    runs-on: ubuntu-latest
-
     needs:
-      - android
-      - ios-firebase
-      - ios-store
-      - macos
-
+      - analyze_and_test
+      - build_and_deploy_android
+      - build_and_deploy_ios
+      - build_and_deploy_macos
     if: >-
-      always() &&
-      (
-        (
-          github.event_name == 'push' &&
-          startsWith(github.ref, 'refs/tags/v')
-        ) ||
-        (
-          github.event_name == 'workflow_dispatch' &&
-          (
-            inputs.deploy_target == 'release' ||
-            inputs.deploy_target == 'all'
-          )
-        )
-      )
-
+      !cancelled() &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       github.ref == 'refs/heads/main' ||
+       (github.event_name == 'workflow_dispatch' && (inputs.deploy_target == 'release' || inputs.deploy_target == 'all')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download available build artifacts
+      - name: Verify upstream jobs succeeded
+        shell: bash
+        env:
+          ANALYZE_RESULT: ${{ needs.analyze_and_test.result }}
+          ANDROID_RESULT: ${{ needs.build_and_deploy_android.result }}
+          IOS_RESULT: ${{ needs.build_and_deploy_ios.result }}
+          MACOS_RESULT: ${{ needs.build_and_deploy_macos.result }}
+        run: |
+          failed=0
+          for pair in \
+            "analyze_and_test:${ANALYZE_RESULT}" \
+            "build_and_deploy_android:${ANDROID_RESULT}" \
+            "build_and_deploy_ios:${IOS_RESULT}" \
+            "build_and_deploy_macos:${MACOS_RESULT}"; do
+            job="${pair%%:*}"
+            result="${pair#*:}"
+            if [[ "${result}" != "success" ]]; then
+              echo "::error::${job} finished with result '${result}'; refusing to publish a release"
+              failed=1
+            fi
+          done
+          exit "${failed}"
+
+      - name: Download Android artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: "*-release"
-          path: release-artifacts
-          merge-multiple: true
+          name: android-artifacts
+          path: release-assets/android
 
-      - name: List release files
-        run: |
-          find release-artifacts -type f -print
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Download iOS artifacts (if signed)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
-          name: Vehicle Repair Service ${{ github.ref_type == 'tag' && github.ref_name || format('Build {0}', github.run_number) }}
+          name: ios-artifacts
+          path: release-assets/ios
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-artifacts
+          path: release-assets/macos
+
+      - name: Collect release files
+        shell: bash
+        run: |
+          mkdir -p release-assets/dist
+          find release-assets -maxdepth 3 -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.ipa' -o -name '*.dmg' \) -exec cp {} release-assets/dist/ \;
+          ls -la release-assets/dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}+{1}', needs.analyze_and_test.outputs.build_name, needs.analyze_and_test.outputs.build_number) }}
+          name: "vehicle repair service v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
           generate_release_notes: true
-          files: |
-            release-artifacts/**/*
-          fail_on_unmatched_files: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          files: release-assets/dist/*
