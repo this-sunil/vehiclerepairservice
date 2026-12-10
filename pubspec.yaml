@@ -55,7 +55,7 @@ dependencies:
   pinput: ^7.0.0
 
   socket_io_client: ^3.1.6
-  google_maps_flutter: ^2.19.0
+  google_maps_flutter: ^2.20.0
   google_maps_flutter_ios_sdk10: ^2.19.0
 
   lottie: ^3.8.2
@@ -79,6 +79,7 @@ dependencies:
 
   material_ui: any
   cupertino_ui: any
+  flutter_charts_kit: ^0.3.0
 dependency_overrides:
   intl: ^0.19.0
 
