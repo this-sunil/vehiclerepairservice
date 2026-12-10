@@ -7,7 +7,6 @@ import '../../layer/Menu/LanguageScreen.dart';
 import '../../layer/Menu/PrivacyScreen.dart';
 import '../../layer/Menu/TermsScreen.dart';
 import '../../layer/OverViewScreen.dart';
-import '../../layer/Screen/AiAssistantScreen.dart';
 import '../../layer/Screen/ChatAdmin.dart';
 import '../../layer/Screen/DashboardScreen.dart';
 import '../../layer/Screen/ForgotPassScreen.dart';
@@ -20,6 +19,7 @@ import '../../layer/Screen/SignUpScreen.dart';
 import '../../layer/Screen/UpdateProfileScreen.dart';
 import '../../layer/category/VehicleCategory.dart';
 import '../../layer/category/BookingScreen.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../layer/feature/ServicePage.dart';
@@ -170,12 +170,7 @@ class AppRoute {
           pageBuilder: (context, animation, secondaryAnimation) =>
               ChatAdminScreen(),
         );
-      case aiAssistant:
-        return PageRouteBuilder(
-          transitionsBuilder: transitionsBuilder,
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              const AiAssistantScreen(),
-        );
+
       case servicePage:
         return PageRouteBuilder(
           transitionsBuilder: transitionsBuilder,

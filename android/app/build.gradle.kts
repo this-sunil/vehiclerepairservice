@@ -11,7 +11,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
+// Prefer the standard Flutter key.properties (gitignored), fall back to the
+// legacy keystore.properties file.
+val keyPropertiesFile = rootProject.file("key.properties")
+val keystorePropertiesFile = if (keyPropertiesFile.exists()) keyPropertiesFile else rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         load(FileInputStream(keystorePropertiesFile))
@@ -75,10 +78,18 @@ android {
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
-                storeFile = file("${rootProject.projectDir}/app/upload-keystore.jks")
-                storePassword = keystoreProperties["storePassword"]?.toString()
-                keyAlias = keystoreProperties["keyAlias"]?.toString()
-                keyPassword = keystoreProperties["keyPassword"]?.toString()
+                // Resolve storeFile relative to the android/ project dir. CI writes
+                // `storeFile=upload-keystore.jks` and places it in app/, so also try app/.
+                val storeFilePath = keystoreProperties.getProperty("storeFile")
+                storeFile = if (storeFilePath != null) {
+                    val configured = rootProject.file(storeFilePath)
+                    if (configured.exists()) configured else rootProject.file("app/$storeFilePath")
+                } else {
+                    rootProject.file("app/upload-keystore.jks")
+                }
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
             } else {
                 println("⚠️ Keystore not found! Release build will be unsigned.")
             }

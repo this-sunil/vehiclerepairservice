@@ -50,3 +50,13 @@ app.*.map.json
 
 .env
 
+# Android signing secrets (never commit these)
+# Android signing credentials
+android/key.properties
+android/keystore.properties
+keystore.properties
+android/**/*.jks
+android/**/*.keystore
+*.jks
+*.keystore
+
