@@ -45,6 +45,8 @@ env:
   ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME || 'com.brand.vehiclerepairservice' }}
   IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.brand.vehiclerepairservice' }}
   MACOS_APP_NAME: ${{ vars.MACOS_APP_NAME || 'vehicle_repair_service' }}
+  FLUTTER_FLAVOR: ${{ vars.FLUTTER_FLAVOR || 'production' }}
+  IOS_SCHEME: ${{ vars.IOS_SCHEME || 'production' }}
 
 # Required / Optional Repository Secrets:
 #
@@ -224,22 +226,52 @@ jobs:
           } > android/key.properties
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build Android APK & App Bundle
+      - name: Build Android APK & App Bundle (Production)
         env:
           BUILD_NAME: ${{ needs.analyze_and_test.outputs.build_name }}
           BUILD_NUMBER: ${{ needs.analyze_and_test.outputs.build_number }}
         shell: bash
         run: |
-          flutter build apk --release --flavor production \ --build-name="${BUILD_NAME}" --build-number="${BUILD_NUMBER}"
-          flutter build appbundle --release --flavor production \ --build-name="${BUILD_NAME}" --build-number="${BUILD_NUMBER}"
+          set -euo pipefail
+
+          echo "Building Android flavor: ${FLUTTER_FLAVOR}"
+          flutter build apk \
+            --release \
+            --flavor "${FLUTTER_FLAVOR}" \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
+
+          flutter build appbundle \
+            --release \
+            --flavor "${FLUTTER_FLAVOR}" \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
+
+          APK_PATH="build/app/outputs/flutter-apk/app-${FLUTTER_FLAVOR}-release.apk"
+          AAB_PATH="build/app/outputs/bundle/${FLUTTER_FLAVOR}Release/app-${FLUTTER_FLAVOR}-release.aab"
+
+          if [[ ! -f "${APK_PATH}" ]]; then
+            echo "::error::Expected APK was not generated: ${APK_PATH}"
+            find build/app/outputs -type f -print || true
+            exit 1
+          fi
+
+          if [[ ! -f "${AAB_PATH}" ]]; then
+            echo "::error::Expected AAB was not generated: ${AAB_PATH}"
+            find build/app/outputs -type f -print || true
+            exit 1
+          fi
+
+          echo "Android APK and AAB generated successfully."
 
       - name: Upload Android build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: android-artifacts
           path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
+            build/app/outputs/bundle/${{ env.FLUTTER_FLAVOR }}Release/app-${{ env.FLUTTER_FLAVOR }}-release.aab
+          if-no-files-found: error
           retention-days: 14
 
       - name: Deploy Android APK to Firebase App Distribution
@@ -253,7 +285,7 @@ jobs:
           appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
-          file: build/app/outputs/flutter-apk/app-release.apk
+          file: build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
           releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
 
       - name: Deploy Android AAB to Google Play
@@ -266,7 +298,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ env.ANDROID_PACKAGE_NAME }}
-          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseFiles: build/app/outputs/bundle/${{ env.FLUTTER_FLAVOR }}Release/app-${{ env.FLUTTER_FLAVOR }}-release.aab
           track: ${{ inputs.android_track || 'internal' }}
           status: completed
 
@@ -309,6 +341,7 @@ jobs:
         id: secrets_check
         env:
           IOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
           IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
           FIREBASE_IOS_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
           FIREBASE_SERVICE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
@@ -317,7 +350,7 @@ jobs:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
         shell: bash
         run: |
-          echo "ios_signing=$([[ -n "$IOS_BUILD_CERTIFICATE_BASE64" && -n "$IOS_PROVISION_PROFILE_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "ios_signing=$([[ -n "$IOS_BUILD_CERTIFICATE_BASE64" && -n "$IOS_P12_PASSWORD" && -n "$IOS_PROVISION_PROFILE_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "firebase=$([[ -n "$FIREBASE_IOS_APP_ID" && -n "$FIREBASE_SERVICE_CREDENTIALS" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "app_store_connect=$([[ -n "$APP_STORE_CONNECT_API_KEY_ID" && -n "$APP_STORE_CONNECT_ISSUER_ID" && -n "$APP_STORE_CONNECT_API_KEY_BASE64" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
@@ -415,7 +448,12 @@ jobs:
           BUILD_NUMBER: ${{ needs.analyze_and_test.outputs.build_number }}
         shell: bash
         run: |
-          flutter build ios --release --no-codesign \
+          set -euo pipefail
+          echo "Building iOS flavor: ${FLUTTER_FLAVOR}"
+          flutter build ios \
+            --release \
+            --flavor "${FLUTTER_FLAVOR}" \
+            --no-codesign \
             --build-name="${BUILD_NAME}" \
             --build-number="${BUILD_NUMBER}"
 
@@ -424,9 +462,9 @@ jobs:
         shell: bash
         run: |
           xcodebuild -workspace ios/Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -archivePath build/ios/archive/Runner.xcarchive \
+            -scheme "${IOS_SCHEME}" \
+            -configuration "Release-${IOS_SCHEME}" \
+            -archivePath "build/ios/archive/${IOS_SCHEME}.xcarchive" \
             archive \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="${{ steps.ios_signing.outputs.team_id }}" \
@@ -434,19 +472,21 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="${{ steps.ios_signing.outputs.profile_name }}"
 
           xcodebuild -exportArchive \
-            -archivePath build/ios/archive/Runner.xcarchive \
+            -archivePath "build/ios/archive/${IOS_SCHEME}.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptionsAppStore.plist" \
             -exportPath build/ios/ipa
 
           if [[ "${{ steps.ios_signing.outputs.adhoc_ready }}" == "true" ]]; then
             xcodebuild -exportArchive \
-              -archivePath build/ios/archive/Runner.xcarchive \
+              -archivePath "build/ios/archive/${IOS_SCHEME}.xcarchive" \
               -exportOptionsPlist "$RUNNER_TEMP/ExportOptionsAdHoc.plist" \
               -exportPath build/ios/ipa-adhoc
-            ADHOC_IPA=$(find build/ios/ipa-adhoc -maxdepth 1 -name '*.ipa' | head -n 1)
-            if [[ "$ADHOC_IPA" != "build/ios/ipa-adhoc/trade.ipa" ]]; then
-              mv "$ADHOC_IPA" build/ios/ipa-adhoc/trade.ipa
+            ADHOC_IPA=$(find build/ios/ipa-adhoc -maxdepth 1 -name '*.ipa' -print -quit)
+            if [[ -z "$ADHOC_IPA" ]]; then
+              echo "::error::Ad-Hoc export did not produce an IPA file."
+              exit 1
             fi
+            mv "$ADHOC_IPA" build/ios/ipa-adhoc/production-adhoc.ipa
           fi
 
       - name: Upload signed iOS IPA artifact
@@ -455,6 +495,7 @@ jobs:
         with:
           name: ios-artifacts
           path: build/ios/ipa/*.ipa
+          if-no-files-found: error
           retention-days: 14
 
       - name: Deploy iOS IPA to Firebase App Distribution
@@ -468,7 +509,7 @@ jobs:
           appId: ${{ secrets.FIREBASE_IOS_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
-          file: build/ios/ipa-adhoc/trade.ipa
+          file: build/ios/ipa-adhoc/production-adhoc.ipa
           releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
 
       - name: Deploy iOS IPA to TestFlight / App Store Connect
@@ -658,6 +699,7 @@ jobs:
         with:
           name: macos-artifacts
           path: build/macos/${{ env.MACOS_APP_NAME }}-macos.dmg
+          if-no-files-found: error
           retention-days: 14
 
       - name: Cleanup macOS keychain and API keys
@@ -730,6 +772,10 @@ jobs:
           mkdir -p release-assets/dist
           find release-assets -maxdepth 3 -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.ipa' -o -name '*.dmg' \) -exec cp {} release-assets/dist/ \;
           ls -la release-assets/dist
+          if ! find release-assets/dist -maxdepth 1 -type f | grep -q .; then
+            echo "::error::No release artifacts were collected."
+            exit 1
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
