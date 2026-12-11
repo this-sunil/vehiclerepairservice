@@ -269,15 +269,17 @@ cd vehicle_repair_service
 
 ```bash
 flutter pub get
-
 ```
 
-4. Run the Application
+4. Configure local runtime settings by copying `.env.example` to `.env` and filling in the required values. `.env` is ignored by Git and is bundled into the application; do not put server credentials or private API keys in it.
+
+5. Run the Application
 
 ```bash
 flutter run
-
 ```
+
+For CI builds, configure the same non-sensitive client settings as the `APP_ENV_FILE` repository secret. Keep private credentials on the backend; Flutter assets can be extracted from a distributed app.
 
 🏗️ Architecture
 

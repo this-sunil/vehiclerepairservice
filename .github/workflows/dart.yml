@@ -48,6 +48,9 @@ env:
 
 # Required / Optional Repository Secrets:
 #
+# App Runtime Configuration:
+#   APP_ENV_FILE                        - Non-sensitive client runtime settings in .env format
+#
 # Android Signing & Deployment:
 #   ANDROID_KEYSTORE_BASE64            - Base64-encoded release .jks keystore
 #   ANDROID_KEYSTORE_PASSWORD          - Keystore password
@@ -89,9 +92,26 @@ jobs:
     outputs:
       build_name: ${{ steps.version.outputs.build_name }}
       build_number: ${{ steps.version.outputs.build_number }}
+      app_env_configured: ${{ steps.app_environment.outputs.configured }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configure app environment
+        id: app_environment
+        env:
+          APP_ENV_FILE: ${{ github.event_name != 'pull_request' && secrets.APP_ENV_FILE || '' }}
+        shell: bash
+        run: |
+          if [[ -n "$APP_ENV_FILE" ]]; then
+            printf '%s' "$APP_ENV_FILE" > .env
+            chmod 600 .env
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            cp .env.example .env
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APP_ENV_FILE is not configured; using empty values for CI validation."
+          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -141,9 +161,27 @@ jobs:
     name: Build & Deploy Android
     needs: analyze_and_test
     runs-on: ubuntu-latest
+    outputs:
+      app_env_configured: ${{ steps.app_environment.outputs.configured }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configure app environment
+        id: app_environment
+        env:
+          APP_ENV_FILE: ${{ github.event_name != 'pull_request' && secrets.APP_ENV_FILE || '' }}
+        shell: bash
+        run: |
+          if [[ -n "$APP_ENV_FILE" ]]; then
+            printf '%s' "$APP_ENV_FILE" > .env
+            chmod 600 .env
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            cp .env.example .env
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APP_ENV_FILE is not configured; using empty values for CI validation."
+          fi
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -175,11 +213,13 @@ jobs:
 
       - name: Check configured secrets
         id: secrets_check
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
           FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_SERVICE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -193,6 +233,10 @@ jobs:
           done
           if [[ "$signing_present" == "1" && "$signing_missing" == "1" ]]; then
             echo "::error::Android signing secrets must be configured together (keystore, store password, key password, alias)."
+            exit 1
+          fi
+          if [[ "$signing_present" == "1" && -z "$APP_ENV_FILE" ]]; then
+            echo "::error::APP_ENV_FILE is required for signed Android release builds."
             exit 1
           fi
           echo "android_signing=$([[ "$signing_present" == "1" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -239,7 +283,7 @@ jobs:
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Build signed production release APK & App Bundle
-        if: ${{ steps.android_signing.outputs.signed == 'true' }}
+        if: ${{ steps.android_signing.outputs.signed == 'true' && steps.app_environment.outputs.configured == 'true' }}
         env:
           GOOGLE_MAPS_API_KEY_ENVIRONMENT_VARIABLE: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           BUILD_NAME: ${{ needs.analyze_and_test.outputs.build_name }}
@@ -271,6 +315,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'firebase' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.android_signing.outputs.signed == 'true' &&
           steps.secrets_check.outputs.firebase == 'true'
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1
@@ -285,6 +330,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.secrets_check.outputs.google_play == 'true' &&
           steps.android_signing.outputs.signed == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
@@ -306,9 +352,26 @@ jobs:
     runs-on: macos-latest
     outputs:
       signed: ${{ steps.ios_signing.outputs.signed }}
+      app_env_configured: ${{ steps.app_environment.outputs.configured }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configure app environment
+        id: app_environment
+        env:
+          APP_ENV_FILE: ${{ github.event_name != 'pull_request' && secrets.APP_ENV_FILE || '' }}
+        shell: bash
+        run: |
+          if [[ -n "$APP_ENV_FILE" ]]; then
+            printf '%s' "$APP_ENV_FILE" > .env
+            chmod 600 .env
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            cp .env.example .env
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APP_ENV_FILE is not configured; using empty values for CI validation."
+          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -327,10 +390,12 @@ jobs:
 
       - name: Check configured secrets
         id: secrets_check
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           IOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
           IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
           IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
           FIREBASE_IOS_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
           FIREBASE_SERVICE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -341,6 +406,10 @@ jobs:
           if [[ -n "$IOS_BUILD_CERTIFICATE_BASE64" || -n "$IOS_P12_PASSWORD" || -n "$IOS_PROVISION_PROFILE_BASE64" ]]; then
             if [[ -z "$IOS_BUILD_CERTIFICATE_BASE64" || -z "$IOS_P12_PASSWORD" || -z "$IOS_PROVISION_PROFILE_BASE64" ]]; then
               echo "::error::Configure IOS_BUILD_CERTIFICATE_BASE64, IOS_P12_PASSWORD, and IOS_PROVISION_PROFILE_BASE64 together."
+              exit 1
+            fi
+            if [[ -z "$APP_ENV_FILE" ]]; then
+              echo "::error::APP_ENV_FILE is required for signed iOS release builds."
               exit 1
             fi
             echo "ios_signing=true" >> "$GITHUB_OUTPUT"
@@ -509,6 +578,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'firebase' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.ios_signing.outputs.adhoc_ready == 'true' &&
           steps.secrets_check.outputs.firebase == 'true'
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1
@@ -523,6 +593,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.ios_signing.outputs.signed == 'true' &&
           steps.secrets_check.outputs.app_store_connect == 'true'
         env:
@@ -553,9 +624,27 @@ jobs:
     name: Build & Deploy macOS
     needs: analyze_and_test
     runs-on: macos-latest
+    outputs:
+      app_env_configured: ${{ steps.app_environment.outputs.configured }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configure app environment
+        id: app_environment
+        env:
+          APP_ENV_FILE: ${{ github.event_name != 'pull_request' && secrets.APP_ENV_FILE || '' }}
+        shell: bash
+        run: |
+          if [[ -n "$APP_ENV_FILE" ]]; then
+            printf '%s' "$APP_ENV_FILE" > .env
+            chmod 600 .env
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            cp .env.example .env
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APP_ENV_FILE is not configured; using empty values for CI validation."
+          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -575,10 +664,12 @@ jobs:
 
       - name: Check configured secrets
         id: secrets_check
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           MACOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.MACOS_BUILD_CERTIFICATE_BASE64 }}
           MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
           MACOS_INSTALLER_CERTIFICATE_BASE64: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_BASE64 }}
           MACOS_INSTALLER_SIGNING_IDENTITY: ${{ secrets.MACOS_INSTALLER_SIGNING_IDENTITY }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -589,6 +680,10 @@ jobs:
           if [[ -n "$MACOS_BUILD_CERTIFICATE_BASE64" || -n "$MACOS_P12_PASSWORD" || -n "$MACOS_SIGNING_IDENTITY" ]]; then
             if [[ -z "$MACOS_BUILD_CERTIFICATE_BASE64" || -z "$MACOS_P12_PASSWORD" || -z "$MACOS_SIGNING_IDENTITY" ]]; then
               echo "::error::Configure MACOS_BUILD_CERTIFICATE_BASE64, MACOS_P12_PASSWORD, and MACOS_SIGNING_IDENTITY together."
+              exit 1
+            fi
+            if [[ -z "$APP_ENV_FILE" ]]; then
+              echo "::error::APP_ENV_FILE is required for signed macOS release builds."
               exit 1
             fi
             echo "macos_signing=true" >> "$GITHUB_OUTPUT"
@@ -679,6 +774,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.macos_signing.outputs.signed == 'true' &&
           steps.secrets_check.outputs.app_store_connect == 'true'
         env:
@@ -703,6 +799,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' &&
           (inputs.deploy_target == 'stores' || inputs.deploy_target == 'all') &&
+          steps.app_environment.outputs.configured == 'true' &&
           steps.macos_signing.outputs.signed == 'true' &&
           steps.secrets_check.outputs.macos_installer == 'true' &&
           steps.secrets_check.outputs.app_store_connect == 'true'
@@ -766,6 +863,9 @@ jobs:
           ANDROID_RESULT: ${{ needs.build_and_deploy_android.result }}
           IOS_RESULT: ${{ needs.build_and_deploy_ios.result }}
           MACOS_RESULT: ${{ needs.build_and_deploy_macos.result }}
+          ANDROID_ENV_CONFIGURED: ${{ needs.build_and_deploy_android.outputs.app_env_configured }}
+          IOS_ENV_CONFIGURED: ${{ needs.build_and_deploy_ios.outputs.app_env_configured }}
+          MACOS_ENV_CONFIGURED: ${{ needs.build_and_deploy_macos.outputs.app_env_configured }}
         run: |
           failed=0
           for pair in \
@@ -777,6 +877,17 @@ jobs:
             result="${pair#*:}"
             if [[ "${result}" != "success" ]]; then
               echo "::error::${job} finished with result '${result}'; refusing to publish a release"
+              failed=1
+            fi
+          done
+          for pair in \
+            "Android app runtime configuration:${ANDROID_ENV_CONFIGURED}" \
+            "iOS app runtime configuration:${IOS_ENV_CONFIGURED}" \
+            "macOS app runtime configuration:${MACOS_ENV_CONFIGURED}"; do
+            check="${pair%%:*}"
+            result="${pair#*:}"
+            if [[ "${result}" != "true" ]]; then
+              echo "::error::${check} is not configured; refusing to publish a release"
               failed=1
             fi
           done

@@ -129,6 +129,12 @@ prompt_text_secret() {
   fi
 }
 
+# App settings used to build the Flutter dotenv asset.
+read -rp "Path to the app runtime .env file for APP_ENV_FILE (optional): " app_env_file
+if [[ -n "$app_env_file" ]]; then
+  set_secret_from_file "APP_ENV_FILE" "$app_env_file"
+fi
+
 # 1. Android Keystore & Google Play
 read -rp "Configure Android signing secrets? [Y/n]: " ans
 if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
