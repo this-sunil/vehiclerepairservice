@@ -265,7 +265,7 @@ jobs:
           echo "Android APK and AAB generated successfully."
 
       - name: Upload Android build artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: android-artifacts
           path: |
@@ -491,7 +491,7 @@ jobs:
 
       - name: Upload signed iOS IPA artifact
         if: ${{ steps.ios_signing.outputs.signed == 'true' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: ios-artifacts
           path: build/ios/ipa/*.ipa
@@ -695,7 +695,7 @@ jobs:
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
       - name: Upload macOS build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: macos-artifacts
           path: build/macos/${{ env.MACOS_APP_NAME }}-macos.dmg
@@ -748,20 +748,20 @@ jobs:
           exit "${failed}"
 
       - name: Download Android artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v4
         with:
           name: android-artifacts
           path: release-assets/android
 
       - name: Download iOS artifacts (if signed)
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: ios-artifacts
           path: release-assets/ios
 
       - name: Download macOS artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v4
         with:
           name: macos-artifacts
           path: release-assets/macos
