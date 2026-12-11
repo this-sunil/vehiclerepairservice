@@ -130,7 +130,7 @@ prompt_text_secret() {
 }
 
 # App settings used to build the Flutter dotenv asset.
-read -rp "Path to the app runtime .env file for APP_ENV_FILE (optional): " app_env_file
+read -rp "Path to a non-sensitive client .env file for APP_ENV_FILE (optional): " app_env_file
 if [[ -n "$app_env_file" ]]; then
   set_secret_from_file "APP_ENV_FILE" "$app_env_file"
 fi
