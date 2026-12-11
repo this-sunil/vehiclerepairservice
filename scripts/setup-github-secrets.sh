@@ -186,25 +186,45 @@ if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
   ks_pass=""
   key_pass=""
   key_alias=""
+  local_store_pass=""
+  local_key_pass=""
+  local_key_alias=""
+
+  if [[ -f "android/key.properties" ]]; then
+    local_store_pass="$(sed -n 's/^storePassword=//p' android/key.properties | head -n 1)"
+    local_key_pass="$(sed -n 's/^keyPassword=//p' android/key.properties | head -n 1)"
+    local_key_alias="$(sed -n 's/^keyAlias=//p' android/key.properties | head -n 1)"
+  fi
 
   if [[ -n "$jks_path" ]]; then
     set_secret_base64_file "ANDROID_KEYSTORE_BASE64" "$jks_path" keystore
 
-    read -rsp "ANDROID_KEYSTORE_PASSWORD: " ks_pass
+    if [[ -n "$local_store_pass" ]]; then
+      read -rsp "ANDROID_KEYSTORE_PASSWORD (Enter to use android/key.properties): " ks_pass
+      ks_pass="${ks_pass:-$local_store_pass}"
+    else
+      read -rsp "ANDROID_KEYSTORE_PASSWORD: " ks_pass
+    fi
     echo
     if [[ -n "$ks_pass" ]]; then
       set_secret_value "ANDROID_KEYSTORE_PASSWORD" "$ks_pass"
     fi
 
-    read -rsp "ANDROID_KEY_PASSWORD (Enter to reuse keystore password): " key_pass
+    if [[ -n "$local_key_pass" ]]; then
+      read -rsp "ANDROID_KEY_PASSWORD (Enter to use android/key.properties): " key_pass
+      key_pass="${key_pass:-$local_key_pass}"
+    else
+      read -rsp "ANDROID_KEY_PASSWORD (Enter to reuse keystore password): " key_pass
+      key_pass="${key_pass:-$ks_pass}"
+    fi
     echo
-    key_pass="${key_pass:-$ks_pass}"
     if [[ -n "$key_pass" ]]; then
       set_secret_value "ANDROID_KEY_PASSWORD" "$key_pass"
     fi
 
-    read -rp "ANDROID_KEY_ALIAS [upload]: " key_alias
-    key_alias="${key_alias:-upload}"
+    default_alias="${local_key_alias:-upload}"
+    read -rp "ANDROID_KEY_ALIAS [$default_alias]: " key_alias
+    key_alias="${key_alias:-$default_alias}"
     set_secret_value "ANDROID_KEY_ALIAS" "$key_alias"
 
     if [[ -n "$ks_pass" && -n "$key_pass" ]]; then
