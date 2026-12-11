@@ -28,6 +28,22 @@ echo "Target GitHub repository: $REPO"
 echo "Press Enter at any prompt to skip that secret."
 echo
 
+set_repository_variable() {
+  local name="$1"
+  local value="$2"
+  gh variable set "$name" --body "$value" -R "$REPO"
+  echo "  ✔ Set variable $name"
+}
+
+echo "Configuring GitHub Actions build variables..."
+set_repository_variable "FLUTTER_VERSION" "3.50.2"
+set_repository_variable "FLUTTER_CHANNEL" "stable"
+set_repository_variable "JAVA_VERSION" "17"
+set_repository_variable "ANDROID_PACKAGE_NAME" "com.brand.vehiclerepairservice"
+set_repository_variable "IOS_BUNDLE_ID" "com.brand.vehiclerepairservice"
+set_repository_variable "MACOS_APP_NAME" "vehicle_repair_service"
+echo
+
 expand_path() {
   local p="$1"
   p="${p/#\~/$HOME}"
@@ -128,6 +144,27 @@ prompt_text_secret() {
     set_secret_value "$name" "$val"
   fi
 }
+
+# App API configuration is a secret file, not a plain Actions variable.
+read -rp "Configure app runtime .env secret? [Y/n]: " ans
+if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
+  default_env=""
+  if [[ -f ".env" ]]; then
+    default_env=".env"
+  fi
+  if [[ -n "$default_env" ]]; then
+    read -rp "Path to private .env file [$default_env]: " env_path
+    env_path="${env_path:-$default_env}"
+  else
+    read -rp "Path to private .env file: " env_path
+  fi
+  if [[ -n "$env_path" ]]; then
+    set_secret_from_file "APP_ENV_FILE" "$env_path"
+  else
+    echo "  ✘ Skipped APP_ENV_FILE (no path supplied)"
+  fi
+  echo
+fi
 
 # 1. Android Keystore & Google Play
 read -rp "Configure Android signing secrets? [Y/n]: " ans
