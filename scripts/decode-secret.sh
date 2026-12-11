@@ -37,6 +37,10 @@ if [[ -z "$value" ]]; then
   fail "Secret ${name} is empty or not set. Run scripts/setup-github-secrets.sh to configure it."
 fi
 
+# Strip a UTF-8 byte-order mark that can be introduced when base64 is copied
+# from a UTF-8 text editor. It is not part of the encoded payload.
+value="$(printf '%s' "$value" | LC_ALL=C tr -d '\357\273\277')"
+
 # 1. Strip common transport artifacts: data URI prefix and wrapping quotes.
 value="${value#data:*;base64,}"
 value="${value#\"}"; value="${value%\"}"
