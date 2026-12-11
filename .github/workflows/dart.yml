@@ -265,14 +265,14 @@ jobs:
           echo "Android APK and AAB generated successfully."
 
       - name: Upload Android build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-artifacts
           path: |
             build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
             build/app/outputs/bundle/${{ env.FLUTTER_FLAVOR }}Release/app-${{ env.FLUTTER_FLAVOR }}-release.aab
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
       - name: Deploy Android APK to Firebase App Distribution
         if: >-
@@ -491,12 +491,12 @@ jobs:
 
       - name: Upload signed iOS IPA artifact
         if: ${{ steps.ios_signing.outputs.signed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-artifacts
           path: build/ios/ipa/*.ipa
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
       - name: Deploy iOS IPA to Firebase App Distribution
         if: >-
@@ -695,12 +695,12 @@ jobs:
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
       - name: Upload macOS build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-artifacts
           path: build/macos/${{ env.MACOS_APP_NAME }}-macos.dmg
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
       - name: Cleanup macOS keychain and API keys
         if: always()
@@ -748,20 +748,20 @@ jobs:
           exit "${failed}"
 
       - name: Download Android artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: android-artifacts
           path: release-assets/android
 
       - name: Download iOS artifacts (if signed)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: ios-artifacts
           path: release-assets/ios
 
       - name: Download macOS artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: macos-artifacts
           path: release-assets/macos
