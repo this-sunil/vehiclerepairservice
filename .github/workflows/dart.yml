@@ -657,7 +657,7 @@ jobs:
         run: |
           APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
           DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
-          hdiutil create -volname "Trade" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+          hdiutil create -volname "vehicle-repair-service" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
 
       - name: Notarize and staple macOS DMG
         if: >-
@@ -797,6 +797,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}+{1}', needs.analyze_and_test.outputs.build_name, needs.analyze_and_test.outputs.build_number) }}
-          name: "Trade v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
+          name: "vehicle-repair-service v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
           generate_release_notes: true
           files: release-assets/dist/*
