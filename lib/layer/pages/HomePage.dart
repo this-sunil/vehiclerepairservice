@@ -9,8 +9,10 @@ import '../../core/Routes/route.dart';
 import '../../core/Services/ApiUtils.dart';
 import '../../layer/Widget/CustomHelper.dart';
 import '../../layer/Widget/CustomInputText.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../layer/Widget/LoadingIndicator.dart';
 import '../../layer/Widget/TranslateText.dart';
 
@@ -97,158 +99,172 @@ class _HomePageState extends State<HomePage>
     return Scaffold(
       body: SingleChildScrollView(
         controller: scrollController,
-        child: Column(
-          children: [
-            Padding(
-              padding: .all(4),
-              child: Card(
-                elevation: 5,
-                shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-                child: CustomInputText(
-                  controller: searchController,
-                  primaryColor: Colors.white,
-                  onChanged: (v) => onSearchChanged(v),
-                  prefixIcon: HeroIcon(
-                    HeroIcons.magnifyingGlass,
-                    color: Colors.black,
-                  ),
-                  hintText: 'Search Service',
-                  inputFormatter: [],
-                ),
-              ),
-            ),
-
-            BlocBuilder<ServiceBloc, ServiceState>(
-              builder: (context, state) {
-                switch (state.status) {
-                  case ServiceStatus.completed:
-                    return Padding(
-                      padding: .all(8),
-                      child: Row(
-                        mainAxisAlignment: .spaceBetween,
-                        children: [
-                          TranslateText(
-                            'Vehicle Services',
-                            style: TextStyle(fontSize: 16, fontWeight: .w600),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              context.push(AppRoute.servicePage);
-                            },
-                            child: TranslateText('See All', style: TextStyle()),
-                          ),
-                        ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Column(
+              children: [
+                Padding(
+                  padding: .all(4),
+                  child: Card(
+                    elevation: 5,
+                    shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+                    child: CustomInputText(
+                      controller: searchController,
+                      primaryColor: Colors.white,
+                      onChanged: (v) => onSearchChanged(v),
+                      prefixIcon: HeroIcon(
+                        HeroIcons.magnifyingGlass,
+                        color: Colors.black,
                       ),
-                    );
-                  default:
-                    return SizedBox();
-                }
-              },
-            ),
+                      hintText: 'Search Service',
+                      inputFormatter: [],
+                    ),
+                  ),
+                ),
 
-            BlocBuilder<ServiceBloc, ServiceState>(
-              builder: (context, state) {
-                switch (state.status) {
-                  case ServiceStatus.loading:
-                    return SizedBox(
-                      height: context.height * .6,
-                      child: LoadingIndicator(),
-                    );
-                  case ServiceStatus.completed:
-                    final productItem = state.result ?? [];
-                    if (productItem.isEmpty) {
-                      return NoDataFoundScreen(
-                        message: 'No services found',
-                        buttonText: 'Retry',
-                        onRetry: () {
-                          page = 1;
-                          context.read<ServiceBloc>().add(
-                            FetchServiceEvent(page: page),
-                          );
-                        },
-                      );
-                    }
-                    return AnimatedBuilder(
-                      animation: _animation,
-                      builder: (context, child) {
-                        return GridView.builder(
-                          padding: .zero,
-                          shrinkWrap: true,
-                          physics: NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
+                BlocBuilder<ServiceBloc, ServiceState>(
+                  builder: (context, state) {
+                    switch (state.status) {
+                      case ServiceStatus.completed:
+                        return Padding(
+                          padding: .all(8),
+                          child: Row(
+                            mainAxisAlignment: .spaceBetween,
+                            children: [
+                              TranslateText(
+                                'Vehicle Services',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: .w600,
+                                ),
                               ),
-                          itemCount: productItem.length,
-                          scrollDirection: .vertical,
-                          itemBuilder: (context, index) {
-                            final items = productItem[index];
-                            final photoUrl = imageUrl(items.photo);
-                            return GestureDetector(
-                              onTap: () {
-                                context.push(
-                                  AppRoute.vehicleCategory,
-                                  arguments: {
-                                    "serviceId": items.id?.toString() ?? '',
-                                    "serviceName": items.title ?? '',
+                              TextButton(
+                                onPressed: () {
+                                  context.push(AppRoute.servicePage);
+                                },
+                                child: TranslateText(
+                                  'See All',
+                                  style: TextStyle(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      default:
+                        return SizedBox();
+                    }
+                  },
+                ),
+
+                BlocBuilder<ServiceBloc, ServiceState>(
+                  builder: (context, state) {
+                    switch (state.status) {
+                      case ServiceStatus.loading:
+                        return SizedBox(
+                          height: context.height * .6,
+                          child: LoadingIndicator(),
+                        );
+                      case ServiceStatus.completed:
+                        final productItem = state.result ?? [];
+                        if (productItem.isEmpty) {
+                          return NoDataFoundScreen(
+                            message: 'No services found',
+                            buttonText: 'Retry',
+                            onRetry: () {
+                              page = 1;
+                              context.read<ServiceBloc>().add(
+                                FetchServiceEvent(page: page),
+                              );
+                            },
+                          );
+                        }
+                        return AnimatedBuilder(
+                          animation: _animation,
+                          builder: (context, child) {
+                            return GridView.builder(
+                              padding: .zero,
+                              shrinkWrap: true,
+                              physics: NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                    maxCrossAxisExtent: 300,
+                                    mainAxisSpacing: 8,
+                                    crossAxisSpacing: 8,
+                                    childAspectRatio: 1,
+                                  ),
+                              itemCount: productItem.length,
+                              scrollDirection: .vertical,
+                              itemBuilder: (context, index) {
+                                final items = productItem[index];
+                                final photoUrl = imageUrl(items.photo);
+                                return GestureDetector(
+                                  onTap: () {
+                                    context.push(
+                                      AppRoute.vehicleCategory,
+                                      arguments: {
+                                        "serviceId": items.id?.toString() ?? '',
+                                        "serviceName": items.title ?? '',
+                                      },
+                                    );
                                   },
+                                  child: AnimatedSlide(
+                                    duration: Duration(seconds: index),
+                                    offset: Offset(
+                                      _animation.value.dx,
+                                      _animation.value.dy,
+                                    ),
+                                    child: Card(
+                                      child: Column(
+                                        mainAxisAlignment: .spaceAround,
+                                        crossAxisAlignment: .center,
+                                        children: [
+                                          CircleAvatar(
+                                            maxRadius: 60,
+                                            backgroundColor: Colors.amber,
+                                            backgroundImage: photoUrl == null
+                                                ? AssetImage(splashIcon)
+                                                : NetworkImage(photoUrl),
+                                          ),
+                                          Padding(
+                                            padding: .all(8),
+                                            child: TranslateText(
+                                              items.title.toString(),
+                                              textAlign: .center,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: .w900,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 );
                               },
-                              child: AnimatedSlide(
-                                duration: Duration(seconds: index),
-                                offset: Offset(
-                                  _animation.value.dx,
-                                  _animation.value.dy,
-                                ),
-                                child: Card(
-                                  child: Column(
-                                    mainAxisAlignment: .spaceAround,
-                                    crossAxisAlignment: .center,
-                                    children: [
-                                      CircleAvatar(
-                                        maxRadius: 60,
-                                        backgroundColor: Colors.amber,
-                                        backgroundImage: photoUrl == null
-                                            ? AssetImage(splashIcon)
-                                            : NetworkImage(photoUrl),
-                                      ),
-                                      Padding(
-                                        padding: .all(8),
-                                        child: TranslateText(
-                                          items.title.toString(),
-                                          textAlign: .center,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: .w900,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             );
                           },
                         );
-                      },
-                    );
-                  case ServiceStatus.error:
-                    return NoDataFoundScreen(
-                      message: '${state.msg}',
-                      buttonText: 'Retry',
-                      onRetry: () {
-                        page = 1;
-                        context.read<ServiceBloc>().add(
-                          FetchServiceEvent(page: page),
+                      case ServiceStatus.error:
+                        return NoDataFoundScreen(
+                          message: '${state.msg}',
+                          buttonText: 'Retry',
+                          onRetry: () {
+                            page = 1;
+                            context.read<ServiceBloc>().add(
+                              FetchServiceEvent(page: page),
+                            );
+                          },
                         );
-                      },
-                    );
-                  default:
-                    return SizedBox();
-                }
-              },
+                      default:
+                        return SizedBox();
+                    }
+                  },
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -28,6 +28,22 @@ echo "Target GitHub repository: $REPO"
 echo "Press Enter at any prompt to skip that secret."
 echo
 
+set_repository_variable() {
+  local name="$1"
+  local value="$2"
+  gh variable set "$name" --body "$value" -R "$REPO"
+  echo "  ✔ Set variable $name"
+}
+
+echo "Configuring GitHub Actions build variables..."
+set_repository_variable "FLUTTER_VERSION" "3.50.2"
+set_repository_variable "FLUTTER_CHANNEL" "stable"
+set_repository_variable "JAVA_VERSION" "17"
+set_repository_variable "ANDROID_PACKAGE_NAME" "com.brand.vehiclerepairservice"
+set_repository_variable "IOS_BUNDLE_ID" "com.brand.vehiclerepairservice"
+set_repository_variable "MACOS_APP_NAME" "vehicle_repair_service"
+echo
+
 expand_path() {
   local p="$1"
   p="${p/#\~/$HOME}"
@@ -129,6 +145,27 @@ prompt_text_secret() {
   fi
 }
 
+# App API configuration is a secret file, not a plain Actions variable.
+read -rp "Configure app runtime .env secret? [Y/n]: " ans
+if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
+  default_env=""
+  if [[ -f ".env" ]]; then
+    default_env=".env"
+  fi
+  if [[ -n "$default_env" ]]; then
+    read -rp "Path to private .env file [$default_env]: " env_path
+    env_path="${env_path:-$default_env}"
+  else
+    read -rp "Path to private .env file: " env_path
+  fi
+  if [[ -n "$env_path" ]]; then
+    set_secret_from_file "APP_ENV_FILE" "$env_path"
+  else
+    echo "  ✘ Skipped APP_ENV_FILE (no path supplied)"
+  fi
+  echo
+fi
+
 # 1. Android Keystore & Google Play
 read -rp "Configure Android signing secrets? [Y/n]: " ans
 if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
@@ -149,25 +186,45 @@ if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
   ks_pass=""
   key_pass=""
   key_alias=""
+  local_store_pass=""
+  local_key_pass=""
+  local_key_alias=""
+
+  if [[ -f "android/key.properties" ]]; then
+    local_store_pass="$(sed -n 's/^storePassword=//p' android/key.properties | head -n 1)"
+    local_key_pass="$(sed -n 's/^keyPassword=//p' android/key.properties | head -n 1)"
+    local_key_alias="$(sed -n 's/^keyAlias=//p' android/key.properties | head -n 1)"
+  fi
 
   if [[ -n "$jks_path" ]]; then
     set_secret_base64_file "ANDROID_KEYSTORE_BASE64" "$jks_path" keystore
 
-    read -rsp "ANDROID_KEYSTORE_PASSWORD: " ks_pass
+    if [[ -n "$local_store_pass" ]]; then
+      read -rsp "ANDROID_KEYSTORE_PASSWORD (Enter to use android/key.properties): " ks_pass
+      ks_pass="${ks_pass:-$local_store_pass}"
+    else
+      read -rsp "ANDROID_KEYSTORE_PASSWORD: " ks_pass
+    fi
     echo
     if [[ -n "$ks_pass" ]]; then
       set_secret_value "ANDROID_KEYSTORE_PASSWORD" "$ks_pass"
     fi
 
-    read -rsp "ANDROID_KEY_PASSWORD (Enter to reuse keystore password): " key_pass
+    if [[ -n "$local_key_pass" ]]; then
+      read -rsp "ANDROID_KEY_PASSWORD (Enter to use android/key.properties): " key_pass
+      key_pass="${key_pass:-$local_key_pass}"
+    else
+      read -rsp "ANDROID_KEY_PASSWORD (Enter to reuse keystore password): " key_pass
+      key_pass="${key_pass:-$ks_pass}"
+    fi
     echo
-    key_pass="${key_pass:-$ks_pass}"
     if [[ -n "$key_pass" ]]; then
       set_secret_value "ANDROID_KEY_PASSWORD" "$key_pass"
     fi
 
-    read -rp "ANDROID_KEY_ALIAS [upload]: " key_alias
-    key_alias="${key_alias:-upload}"
+    default_alias="${local_key_alias:-upload}"
+    read -rp "ANDROID_KEY_ALIAS [$default_alias]: " key_alias
+    key_alias="${key_alias:-$default_alias}"
     set_secret_value "ANDROID_KEY_ALIAS" "$key_alias"
 
     if [[ -n "$ks_pass" && -n "$key_pass" ]]; then
