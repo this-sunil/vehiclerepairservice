@@ -92,6 +92,18 @@ set_secret_from_file() {
   echo "  ✔ Set $name"
 }
 
+set_variable_from_file() {
+  local name="$1"
+  local file_path
+  file_path="$(expand_path "$2")"
+  if [[ ! -f "$file_path" ]]; then
+    echo "  ✘ Skipped $name (file not found: $file_path)" >&2
+    return 1
+  fi
+  gh variable set "$name" -R "$REPO" < "$file_path"
+  echo "  ✔ Set variable $name"
+}
+
 set_secret_base64_file() {
   local name="$1"
   local file_path="$2"
@@ -132,7 +144,7 @@ prompt_text_secret() {
 # App settings used to build the Flutter dotenv asset.
 read -rp "Path to a non-sensitive client .env file for APP_ENV_FILE (optional): " app_env_file
 if [[ -n "$app_env_file" ]]; then
-  set_secret_from_file "APP_ENV_FILE" "$app_env_file"
+  set_variable_from_file "APP_ENV_FILE" "$app_env_file"
 fi
 
 # 1. Android Keystore & Google Play

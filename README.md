@@ -279,7 +279,7 @@ flutter pub get
 flutter run
 ```
 
-For CI builds, configure the same non-sensitive client settings as the `APP_ENV_FILE` repository secret. Keep private credentials on the backend; Flutter assets can be extracted from a distributed app.
+For CI builds, configure the same non-sensitive client settings as the `APP_ENV_FILE` repository variable. Keep private credentials on the backend; Flutter assets can be extracted from a distributed app.
 
 🏗️ Architecture
 
