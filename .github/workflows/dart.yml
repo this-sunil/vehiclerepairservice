@@ -272,7 +272,7 @@ jobs:
             build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
             build/app/outputs/bundle/${{ env.FLUTTER_FLAVOR }}Release/app-${{ env.FLUTTER_FLAVOR }}-release.aab
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
 
       - name: Deploy Android APK to Firebase App Distribution
         if: >-
@@ -489,14 +489,30 @@ jobs:
             mv "$ADHOC_IPA" build/ios/ipa-adhoc/production-adhoc.ipa
           fi
 
-      - name: Upload signed iOS IPA artifact
-        if: ${{ steps.ios_signing.outputs.signed == 'true' }}
+      - name: Package unsigned iOS app (when signing is not configured)
+        if: ${{ success() && steps.ios_signing.outputs.signed != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          if [[ ! -d "$APP_PATH" ]]; then
+            echo "::error::Unsigned iOS app was not found at $APP_PATH. Check the Flutter iOS build output and flavor/scheme configuration."
+            find build/ios -maxdepth 4 -name '*.app' -print || true
+            exit 1
+          fi
+          mkdir -p build/ios/artifacts
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" build/ios/artifacts/Runner-unsigned.app.zip
+
+      - name: Upload iOS artifact (signed IPA or unsigned app ZIP)
+        if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
           name: ios-artifacts
-          path: build/ios/ipa/*.ipa
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/artifacts/Runner-unsigned.app.zip
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
 
       - name: Deploy iOS IPA to Firebase App Distribution
         if: >-
@@ -641,7 +657,7 @@ jobs:
         run: |
           APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
           DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
-          hdiutil create -volname "vehicle repair service" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+          hdiutil create -volname "Trade" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
 
       - name: Notarize and staple macOS DMG
         if: >-
@@ -700,7 +716,7 @@ jobs:
           name: macos-artifacts
           path: build/macos/${{ env.MACOS_APP_NAME }}-macos.dmg
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
 
       - name: Cleanup macOS keychain and API keys
         if: always()
@@ -753,7 +769,7 @@ jobs:
           name: android-artifacts
           path: release-assets/android
 
-      - name: Download iOS artifacts (if signed)
+      - name: Download iOS artifacts (signed IPA or unsigned app ZIP)
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -770,7 +786,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-assets/dist
-          find release-assets -maxdepth 3 -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.ipa' -o -name '*.dmg' \) -exec cp {} release-assets/dist/ \;
+          find release-assets -maxdepth 3 -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.ipa' -o -name '*.dmg' -o -name '*.app.zip' \) -exec cp {} release-assets/dist/ \;
           ls -la release-assets/dist
           if ! find release-assets/dist -maxdepth 1 -type f | grep -q .; then
             echo "::error::No release artifacts were collected."
@@ -781,6 +797,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}+{1}', needs.analyze_and_test.outputs.build_name, needs.analyze_and_test.outputs.build_number) }}
-          name: "vehicle repair service v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
+          name: "Trade v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
           generate_release_notes: true
           files: release-assets/dist/*
