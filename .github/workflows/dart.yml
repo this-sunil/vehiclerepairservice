@@ -42,8 +42,8 @@ env:
   FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION || '3.50.2' }}
   FLUTTER_CHANNEL: ${{ vars.FLUTTER_CHANNEL || 'stable' }}
   JAVA_VERSION: ${{ vars.JAVA_VERSION || '17' }}
-  ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME || 'com.brand.vehiclerepairservice' }}
-  IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.brand.vehiclerepairservice' }}
+  ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME || 'com.brand.vehicle repair service' }}
+  IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.brand.vehicle repair service' }}
   MACOS_APP_NAME: ${{ vars.MACOS_APP_NAME || 'vehicle_repair_service' }}
   FLUTTER_FLAVOR: ${{ vars.FLUTTER_FLAVOR || 'production' }}
   IOS_SCHEME: ${{ vars.IOS_SCHEME || 'production' }}
@@ -641,7 +641,7 @@ jobs:
         run: |
           APP_PATH="build/macos/Build/Products/Release/${MACOS_APP_NAME}.app"
           DMG_PATH="build/macos/${MACOS_APP_NAME}-macos.dmg"
-          hdiutil create -volname "Trade" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+          hdiutil create -volname "vehicle repair service" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
 
       - name: Notarize and staple macOS DMG
         if: >-
@@ -781,6 +781,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}+{1}', needs.analyze_and_test.outputs.build_name, needs.analyze_and_test.outputs.build_number) }}
-          name: "Trade v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
+          name: "vehicle repair service v${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }})"
           generate_release_notes: true
           files: release-assets/dist/*
