@@ -74,7 +74,7 @@ class NotificationRepository extends BaseNotificationRepo {
       return Left(
         Failure(
           status: NotificationStatus.error,
-          msg: 'Something Went Wrong $e!!!',
+          msg: 'Something Went Wrong!!!',
         ),
       );
     } catch (e) {

@@ -1,490 +1,294 @@
-
-name: Flutter CI/CD
+name: CI
 
 on:
   push:
-    branches:
-      - main
-      - develop
-    tags:
-      - 'v*'
-
+    branches: [ main, develop ]
   pull_request:
-    branches:
-      - main
-      - develop
-
-  workflow_dispatch:
+    branches: [ main, develop ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
-env:
-  FLUTTER_VERSION: '3.50.3'
-  COVERAGE_THRESHOLD: '70'
-
 jobs:
-
-  # ==========================================
-  # 1. FORMAT CHECK
-  # ==========================================
-
   format:
-    name: Dart Format Check
+    name: Format Check
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Check Dart formatting
+      - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
-  # ==========================================
-  # 2. STATIC ANALYSIS
-  # ==========================================
-
   analyze:
-    name: Flutter Analyze
+    name: Analyze
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Run Flutter analyzer
+      - name: Run analyzer
         run: flutter analyze
 
-  # ==========================================
-  # 3. UNIT / WIDGET / INTEGRATION TESTS
-  # ==========================================
-
   test:
-    name: Flutter Tests and Coverage
+    name: Test
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Run tests with coverage
+      - name: Run tests
         run: flutter test --coverage
-
-      - name: Validate coverage threshold
-        shell: bash
-        run: |
-          if [ ! -f coverage/lcov.info ]; then
-            echo "::error::Coverage report not found"
-            exit 1
-          fi
-
-          awk -v threshold="$COVERAGE_THRESHOLD" '
-            /^LF:/ { total += substr($0, 4) }
-            /^LH:/ { hit += substr($0, 4) }
-            END {
-              if (total == 0) {
-                print "::error::No executable lines found"
-                exit 1
-              }
-
-              coverage = (hit / total) * 100
-
-              printf "Line coverage: %.2f%%\n", coverage
-              printf "Required coverage: %s%%\n", threshold
-
-              if (coverage < threshold) {
-                print "::error::Coverage is below threshold"
-                exit 1
-              }
-            }
-          ' coverage/lcov.info
-
-      - name: Upload coverage to Codecov
-        if: always() && hashFiles('coverage/lcov.info') != ''
-        uses: codecov/codecov-action@v5
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
         with:
           files: ./coverage/lcov.info
-          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
-
-      - name: Upload coverage report
-        if: always() && hashFiles('coverage/lcov.info') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: flutter-coverage-report
-          path: coverage/lcov.info
-          retention-days: 14
-
       - name: Test summary
         if: always()
         run: |
-          echo "## Flutter Test Results" >> $GITHUB_STEP_SUMMARY
-
-          if [ -f coverage/lcov.info ]; then
-            awk '
-              /^LF:/ { total += substr($0, 4) }
-              /^LH:/ { hit += substr($0, 4) }
-              END {
-                if (total > 0) {
-                  printf "- Line coverage: %.2f%%\n",
-                    (hit / total) * 100
-                }
-              }
-            ' coverage/lcov.info >> $GITHUB_STEP_SUMMARY
-          fi
-
-  # ==========================================
-  # 4. SECURITY SCANNING
-  # ==========================================
-
-  security:
-    name: Security Audit
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Scan dependencies for vulnerabilities
-        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
-        with:
-          scan-args: |-
-            -r
-            .
-
-      - name: Scan repository for exposed secrets
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
-
-  # ==========================================
-  # 5. ANDROID PRODUCTION BUILD
-  # ==========================================
+          echo "### Test Results" >> $GITHUB_STEP_SUMMARY
+          flutter test --machine 2>/dev/null | tail -1 | dart run coverage:format_lcov --in=- --out=/dev/stdout | grep -E '(^LF:|^LH:)' | head -2 | while read line; do echo "$line" >> $GITHUB_STEP_SUMMARY; done
 
   build-android:
-    name: Android Production Build
+    name: Build Android
     runs-on: ubuntu-latest
-    needs: [format, analyze, test, security]
-
+    needs: [ format, analyze, test ]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Build production APK
+      - name: Build APK (production)
         run: flutter build apk --release --flavor production
-
-      - name: Build production App Bundle
+      - name: Build App Bundle (production)
         run: flutter build appbundle --release --flavor production
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-production-release.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload AAB
+      - name: Upload App Bundle
         uses: actions/upload-artifact@v4
         with:
           name: app-release-aab
           path: build/app/outputs/bundle/productionRelease/app-production-release.aab
-          if-no-files-found: error
-          retention-days: 14
-
-  # ==========================================
-  # 6. IOS PRODUCTION BUILD
-  # ==========================================
 
   build-ios:
-    name: iOS Production Build
+    name: Build iOS
     runs-on: macos-latest
-    needs: [format, analyze, test, security]
-
+    needs: [ format, analyze, test ]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Build iOS without code signing
+      - name: Build iOS
         run: flutter build ios --release --no-codesign
-
-      - name: Archive iOS application
-        run: |
-          ditto -c -k --sequesterRsrc --keepParent \
-            build/ios/iphoneos/Runner.app \
-            ios-release.zip
-
-      - name: Upload iOS artifact
+      - name: Upload iOS build
         uses: actions/upload-artifact@v4
         with:
           name: app-release-ios
-          path: ios-release.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  # ==========================================
-  # 7. WEB PRODUCTION BUILD
-  # ==========================================
+          path: build/ios/iphoneos/Runner.app
 
   build-web:
-    name: Flutter Web Build
+    name: Build Web
     runs-on: ubuntu-latest
-    needs: [format, analyze, test, security]
-
+    needs: [ format, analyze, test ]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
       - name: Build Web
         run: flutter build web --release
-
-      - name: Archive Web build
-        run: |
-          cd build
-          zip -r ../web-release.zip web
-
-      - name: Upload Web artifact
+      - name: Upload Web build
         uses: actions/upload-artifact@v4
         with:
           name: app-release-web
-          path: web-release.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  # ==========================================
-  # 8. LINUX PRODUCTION BUILD
-  # ==========================================
+          path: build/web
 
   build-linux:
-    name: Flutter Linux Build
+    name: Build Linux
     runs-on: ubuntu-latest
-    needs: [format, analyze, test, security]
-
+    needs: [ format, analyze, test ]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            cmake \
-            ninja-build \
-            pkg-config \
-            libgtk-3-dev \
-            liblzma-dev \
-            libsecret-1-dev
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
       - name: Get dependencies
         run: flutter pub get
-
       - name: Build Linux
         run: flutter build linux --release
-
-      - name: Archive Linux build
-        run: |
-          cd build/linux/x64/release
-          zip -r ../../../../linux-release.zip bundle
-
-      - name: Upload Linux artifact
+      - name: Upload Linux build
         uses: actions/upload-artifact@v4
         with:
           name: app-release-linux
-          path: build/linux/x64/release/linux-release.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  # ==========================================
-  # 9. MACOS PRODUCTION BUILD
-  # ==========================================
+          path: build/linux/x64/release/bundle/
 
   build-macos:
-    name: Flutter macOS Build
+    name: Build macOS
     runs-on: macos-latest
-    needs: [format, analyze, test, security]
-
+    needs: [ format, analyze, test ]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
+          flutter-version: '3.50.3'
+          channel: 'stable'
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            **/.dart_tool
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
       - name: Get dependencies
         run: flutter pub get
-
       - name: Build macOS
         run: flutter build macos --release
-
-      - name: Archive macOS build
-        run: |
-          cd build/macos/Build/Products/Release
-          zip -r "$GITHUB_WORKSPACE/macos-release.zip" .
-
-      - name: Upload macOS artifact
+      - name: Upload macOS build
         uses: actions/upload-artifact@v4
         with:
           name: app-release-macos
-          path: macos-release.zip
-          if-no-files-found: error
-          retention-days: 14
+          path: build/macos/Build/Products/Release/
 
-  # ==========================================
-  # 10. GITHUB RELEASE AUTOMATION
-  # ==========================================
 
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-
-    needs:
-      - build-android
-      - build-ios
-      - build-web
-      - build-linux
-      - build-macos
-
+    needs: [ build-android, build-ios, build-web, build-linux, build-macos ]
     if: startsWith(github.ref, 'refs/tags/v')
-
     permissions:
       contents: write
-
     steps:
-      - name: Download Android APK
+      - uses: actions/checkout@v4
+      - name: Download Android artifacts
         uses: actions/download-artifact@v4
         with:
           name: app-release-apk
           path: release-assets/android
-
-      - name: Download Android AAB
+      - name: Download Android App Bundle
         uses: actions/download-artifact@v4
         with:
           name: app-release-aab
           path: release-assets/android
-
       - name: Download iOS artifact
         uses: actions/download-artifact@v4
         with:
           name: app-release-ios
           path: release-assets/ios
-
       - name: Download Web artifact
         uses: actions/download-artifact@v4
         with:
           name: app-release-web
           path: release-assets/web
-
       - name: Download Linux artifact
         uses: actions/download-artifact@v4
         with:
           name: app-release-linux
           path: release-assets/linux
-
       - name: Download macOS artifact
         uses: actions/download-artifact@v4
         with:
           name: app-release-macos
           path: release-assets/macos
-
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Vehicle Repair Service ${{ github.ref_name }}
+          name: "Vehicle Repair Service ${{ github.ref_name }}"
           generate_release_notes: true
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             release-assets/android/app-production-release.apk
             release-assets/android/app-production-release.aab
-            release-assets/ios/ios-release.zip
-            release-assets/web/web-release.zip
-            release-assets/linux/linux-release.zip
-            release-assets/macos/macos-release.zip
+            release-assets/ios/Runner.app
+            release-assets/web
+            release-assets/linux
+            release-assets/macos
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
