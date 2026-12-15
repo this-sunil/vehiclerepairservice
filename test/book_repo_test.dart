@@ -5,15 +5,18 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vehicle_repair_service/domain/Repository/BookRepository.dart';
-import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
+import 'package:vehicle_repair_service/features/booking/data/repositories/book_repository.dart';
+import 'package:vehicle_repair_service/shared/widgets/storage.dart';
 
 import 'helpers/live_api_gate.dart';
 
 void main() {
   if (!runLiveApiTests) {
-    test('live API tests are disabled', () {},
-        skip: 'Set --dart-define=RUN_LIVE_API_TESTS=true to enable');
+    test(
+      'live API tests are disabled',
+      () {},
+      skip: 'Set --dart-define=RUN_LIVE_API_TESTS=true to enable',
+    );
     return;
   }
 
@@ -27,8 +30,7 @@ void main() {
     debugPrint("=============================");
     FlutterSecureStorage.setMockInitialValues({
       'key': "35",
-      'token':
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImlhdCI6MTc4ODUyNTI2NiwiZXhwIjoxNzg4NTI3MDY2fQ.5oFWIzhoXo2h6NG1lD8yhWzv2SPpEj1RpralNcusv9Y",
+      'token': "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImlhdCI6MTc4ODUyNTI2NiwiZXhwIjoxNzg4NTI3MDY2fQ.5oFWIzhoXo2h6NG1lD8yhWzv2SPpEj1RpralNcusv9Y",
     });
     bookRepository = BookRepository();
   });
@@ -58,9 +60,8 @@ void main() {
       );
 
       debugPrint('========== BOOK APPOINTMENT ===========');
-      final output = const JsonEncoder.withIndent(
-        "  ",
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = const JsonEncoder.withIndent("  ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       debugPrint(output);
     });
 
@@ -77,9 +78,8 @@ void main() {
         body: FormData.fromMap({"uid": id, "page": 1}),
       );
       debugPrint("==========Fetch Book Repository =========");
-      final output = JsonEncoder.withIndent(
-        " ",
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = JsonEncoder.withIndent(" ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       debugPrint(output);
     });
   });

@@ -3,3 +3,6 @@
 ASSET_PREFIX=development
 BUNDLE_NAME=Vehicle Repair Service Dev
 BUNDLE_DISPLAY_NAME=Vehicle Repair Service Dev
+
+// Required by google_mlkit_* static xcframeworks (prevents missing ObjC category selectors at runtime).
+OTHER_LDFLAGS = $(inherited) -ObjC -all_load

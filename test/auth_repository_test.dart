@@ -1,18 +1,22 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vehicle_repair_service/domain/Repository/AuthRepository.dart';
-import 'package:vehicle_repair_service/layer/Widget/Storage.dart';
+import 'package:vehicle_repair_service/features/authentication/data/repositories/auth_repository.dart';
+import 'package:vehicle_repair_service/shared/widgets/storage.dart';
 
 import 'helpers/live_api_gate.dart';
 
 void main() {
   if (!runLiveApiTests) {
-    test('live API tests are disabled', () {},
-        skip: 'Set --dart-define=RUN_LIVE_API_TESTS=true to enable');
+    test(
+      'live API tests are disabled',
+      () {},
+      skip: 'Set --dart-define=RUN_LIVE_API_TESTS=true to enable',
+    );
     return;
   }
 
@@ -45,18 +49,15 @@ void main() {
         },
       );
       debugPrint('\n ========== REGISTER RESULT ==========\n');
-      result.fold((l)=>{}, (r){
-        Storage.instance.setToken(r.result?.token.toString()??'');
-        Storage.instance.setUId(r.result?.result?.id.toString()??"");
+      result.fold((l) => {}, (r) {
+        Storage.instance.setToken(r.result?.token.toString() ?? '');
+        Storage.instance.setUId(r.result?.result?.id.toString() ?? "");
       });
-      final output = JsonEncoder.withIndent(
-        "  ",
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = JsonEncoder.withIndent("  ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
         debugPrint(output);
       }
-
-
     });
   });
   group('AuthRepository Login', () {
@@ -67,13 +68,12 @@ void main() {
       );
 
       debugPrint('\n ========== LOGIN RESULT ==========\n');
-      result.fold((l)=>{}, (r){
-        Storage.instance.setToken(r.result?.token.toString()??'');
-        Storage.instance.setUId(r.result?.result?.id.toString()??"");
+      result.fold((l) => {}, (r) {
+        Storage.instance.setToken(r.result?.token.toString() ?? '');
+        Storage.instance.setUId(r.result?.result?.id.toString() ?? "");
       });
-      final output = JsonEncoder.withIndent(
-        "  ",
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = JsonEncoder.withIndent("  ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
         debugPrint(output);
       }
@@ -82,34 +82,29 @@ void main() {
 
   group('AuthRepository Fetch Profile', () {
     test('fetchProfile API should show result', () async {
-      String? id=await Storage.instance.getUID();
-      String? token=await Storage.instance.getToken();
+      String? id = await Storage.instance.getUID();
+      String? token = await Storage.instance.getToken();
       final result = await authRepository.fetchProfile(
         url: '$baseUrl${dotenv.env['FETCH_PROFILE']}',
-        header: {
-          "Authorization": "Bearer $token",
-        },
-        body: {'id':id},
+        header: {"Authorization": "Bearer $token"},
+        body: {'id': id},
       );
 
       debugPrint('========== FETCH PROFILE RESULT=>$token ==========');
-      final output = JsonEncoder.withIndent(
-        "  ",
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = JsonEncoder.withIndent("  ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
         debugPrint(output);
       }
-
     });
   });
 
-
   group('AuthRepository Update Profile', () {
     test('updateProfile API should show result', () async {
-      String? id=await Storage.instance.getUID();
-      String? token=await Storage.instance.getToken();
+      String? id = await Storage.instance.getUID();
+      String? token = await Storage.instance.getToken();
       final body = FormData.fromMap({
-        'id':id,
+        'id': id,
         'name': 'Sunil Shedge',
         'phone': '9887675759',
       });
@@ -121,14 +116,13 @@ void main() {
       );
 
       debugPrint('\n ========== UPDATE PROFILE RESULT ========== \n');
-      result.fold((l){}, (r){
-        Storage.instance.setToken(r.result?.token.toString()??'');
-        Storage.instance.setUId(r.result?.result?.id.toString()??"");
+      result.fold((l) {}, (r) {
+        Storage.instance.setToken(r.result?.token.toString() ?? '');
+        Storage.instance.setUId(r.result?.result?.id.toString() ?? "");
       });
 
-      final output = JsonEncoder.withIndent(
-        "  "
-      ).convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
+      final output = JsonEncoder.withIndent("  ")
+          .convert(result.fold((l) => {'error': l.msg}, (r) => r.result));
       if (kDebugMode) {
         debugPrint(output);
       }

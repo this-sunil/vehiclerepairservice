@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:developer';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:vehicle_repair_service/core/Services/DioService.dart';
-import 'package:vehicle_repair_service/core/Services/FirebaseSetup.dart';
+import 'package:vehicle_repair_service/core/services/dio_service.dart';
+import 'package:vehicle_repair_service/core/services/firebase_setup.dart';
 import 'package:vehicle_repair_service/firebase_options.dart';
-import 'package:vehicle_repair_service/layer/MyApp.dart';
-import 'core/Services/AppBlocObserver.dart';
+import 'package:vehicle_repair_service/features/app/presentation/pages/my_app.dart';
+
+import 'core/services/app_bloc_observer.dart';
 import 'flavors.dart';
+
 import "package:intl/date_symbol_data_local.dart";
 
 Future<void> main() async {
@@ -26,11 +29,10 @@ Future<void> main() async {
     log("message $details");
     FlutterError.dumpErrorToConsole(details);
   };
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  ).then((v) {
-    log("Firebase Connected Successfully ${v.options.androidClientId} !!!");
-  });
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+      .then((v) {
+        log("Firebase Connected Successfully ${v.options.androidClientId} !!!");
+      });
 
   await FirebaseSetup.instance.init();
   await DioService.init();
