@@ -259,7 +259,17 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
       - name: Build Windows
-        run: flutter build windows --release
+        # --no-install skips the CMake INSTALL target (INSTALL.vcxproj) whose
+        # `cmake -P cmake_install.cmake` step fails with MSB3073 on runners.
+        # The release output in build/windows/x64/runner/Release/ is unaffected.
+        run: flutter build windows --release --no-install
+      - name: Verify build output
+        shell: powershell
+        run: |
+          Get-ChildItem -Recurse build\windows\x64\runner\Release | Select-Object Name, Length
+          if (-not (Test-Path build\windows\x64\runner\Release\Runner.exe)) {
+            throw "Runner.exe not found in build\windows\x64\runner\Release"
+          }
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
