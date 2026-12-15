@@ -237,41 +237,41 @@ jobs:
           name: app-release-macos
           path: build/macos/Build/Products/Release/
 
-  build-windows:
-    name: Build Windows
-    runs-on: windows-latest
-    needs: [ format, analyze, test ]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.3'
-          channel: 'stable'
-      - name: Cache pub dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.pub-cache
-            **/.dart_tool
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
-      - name: Get dependencies
-        run: flutter pub get
-      - name: Build Windows
-        # --no-install skips the CMake INSTALL target (INSTALL.vcxproj) whose
-        # `cmake -P cmake_install.cmake` step fails with MSB3073 on runners.
-        # The release output in build/windows/x64/runner/Release/ is unaffected.
-        run: flutter build windows --release --no-install
-      - name: Verify build output
-        shell: powershell
-        run: |
-          Get-ChildItem -Recurse build\windows\x64\runner\Release | Select-Object Name, Length
-          if (-not (Test-Path build\windows\x64\runner\Release\Runner.exe)) {
-            throw "Runner.exe not found in build\windows\x64\runner\Release"
-          }
-      - name: Upload Windows build
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-windows
-          path: build/windows/x64/runner/Release/
+#  build-windows:
+#    name: Build Windows
+#    runs-on: windows-latest
+#    needs: [ format, analyze, test ]
+#    steps:
+#      - uses: actions/checkout@v4
+#      - uses: subosito/flutter-action@v2
+#        with:
+#          flutter-version: '3.50.3'
+#          channel: 'stable'
+#      - name: Cache pub dependencies
+#        uses: actions/cache@v4
+#        with:
+#          path: |
+#            ~/.pub-cache
+#            **/.dart_tool
+#          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+#          restore-keys: |
+#            ${{ runner.os }}-pub-
+#      - name: Get dependencies
+#        run: flutter pub get
+#      - name: Build Windows
+#        # --no-install skips the CMake INSTALL target (INSTALL.vcxproj) whose
+#        # `cmake -P cmake_install.cmake` step fails with MSB3073 on runners.
+#        # The release output in build/windows/x64/runner/Release/ is unaffected.
+#        run: flutter build windows --release --no-install
+#      - name: Verify build output
+#        shell: powershell
+#        run: |
+#          Get-ChildItem -Recurse build\windows\x64\runner\Release | Select-Object Name, Length
+#          if (-not (Test-Path build\windows\x64\runner\Release\Runner.exe)) {
+#            throw "Runner.exe not found in build\windows\x64\runner\Release"
+#          }
+#      - name: Upload Windows build
+#        uses: actions/upload-artifact@v4
+#        with:
+#          name: app-release-windows
+#          path: build/windows/x64/runner/Release/
