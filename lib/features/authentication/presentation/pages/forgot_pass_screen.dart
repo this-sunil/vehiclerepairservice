@@ -113,7 +113,9 @@ class _ForgotPassScreenState extends State<ForgotPassScreen>
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 32,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
@@ -123,301 +125,344 @@ class _ForgotPassScreenState extends State<ForgotPassScreen>
                         crossAxisAlignment: CrossAxisAlignment.center,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-              SlideTransition(
-                position: leftSlideAnimation,
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    shape: .circle,
-                    gradient: LinearGradient(
-                      tileMode: .mirror,
-                      colors: [Colors.deepPurpleAccent, Colors.deepOrange],
-                    ),
-                  ),
-                ),
-              ),
-              FadeTransition(
-                opacity: _animation,
-                child: ScaleTransition(
-                  scale: _animation,
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsetsGeometry.all(4),
-                      child: RippleAnimation(
-                        color: Colors.red,
-                        duration: Duration(seconds: 2),
-                        repeat: true,
-                        ripplesCount: 5,
-                        child: Card(
-                          shape: CircleBorder(),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: RotationTransition(
-                              turns: rotateAnimation,
-                              child: customImage(
-                                path: logoIcon,
-                                width: 160,
-                                height: 160,
-                                fit: BoxFit.cover,
-                                radius: 10,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SlideTransition(
-                position: _sliderAnimation,
-                child: FadeTransition(
-                  opacity: _animation,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Card(
-                      elevation: 10,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Column(
-                          mainAxisSize: .min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text(
-                                "Forgot Password",
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 18,
-                                  fontWeight: .bold,
+                          SlideTransition(
+                            position: leftSlideAnimation,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                shape: .circle,
+                                gradient: LinearGradient(
+                                  tileMode: .mirror,
+                                  colors: [
+                                    Colors.deepPurpleAccent,
+                                    Colors.deepOrange,
+                                  ],
                                 ),
                               ),
                             ),
-
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: CustomInputText(
-                                controller: phone,
-                                textInputType: .phone,
-                                prefixIcon: Icon(Icons.phone),
-                                hintText: 'Enter Phone Number',
-                                inputFormatter: [
-                                  FilteringTextInputFormatter
-                                      .singleLineFormatter,
-                                ],
-                                radius: 10,
-                                validator: (v) {
-                                  if (v!.isEmpty) {
-                                    return "Enter phone no.";
-                                  } else if (v.length != 10) {
-                                    return "mobile no. should be 10 digit";
-                                  }
-                                  return null;
-                                },
+                          ),
+                          FadeTransition(
+                            opacity: _animation,
+                            child: ScaleTransition(
+                              scale: _animation,
+                              child: Center(
+                                child: Padding(
+                                  padding: EdgeInsetsGeometry.all(4),
+                                  child: RippleAnimation(
+                                    color: Colors.red,
+                                    duration: Duration(seconds: 2),
+                                    repeat: true,
+                                    ripplesCount: 5,
+                                    child: Card(
+                                      shape: CircleBorder(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4.0),
+                                        child: RotationTransition(
+                                          turns: rotateAnimation,
+                                          child: customImage(
+                                            path: logoIcon,
+                                            width: 160,
+                                            height: 160,
+                                            fit: BoxFit.cover,
+                                            radius: 10,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            BlocBuilder<ForgotPassBloc, ForgotPassState>(
-                              builder: (context, state) {
-                                switch (state.status) {
-                                  case ForgotStatus.send:
-                                  case ForgotStatus.loading:
-                                    return Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: CustomInputText(
-                                        controller: otp,
-                                        textInputType: .text,
-                                        hintText: 'Enter Otp',
-                                        inputFormatter: [
-                                          FilteringTextInputFormatter
-                                              .singleLineFormatter,
-                                        ],
-                                        radius: 10,
-                                        validator: (v) {
-                                          if (v!.isEmpty) {
-                                            return "Enter Otp";
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                    );
-                                  case ForgotStatus.verify:
-                                    return Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: CustomInputText(
-                                        controller: pass,
-                                        textInputType: .text,
-                                        obscureText: flag,
-                                        suffixIcon: IconButton(
-                                          onPressed: () {
-                                            setState(() {
-                                              flag = !flag;
-                                            });
-                                          },
-                                          icon: Icon(
-                                            flag
-                                                ? Icons.visibility_off
-                                                : Icons.visibility,
+                          ),
+                          SlideTransition(
+                            position: _sliderAnimation,
+                            child: FadeTransition(
+                              opacity: _animation,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: Card(
+                                  elevation: 10,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Column(
+                                      mainAxisSize: .min,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: Text(
+                                            "Forgot Password",
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontSize: 18,
+                                              fontWeight: .bold,
+                                            ),
                                           ),
                                         ),
-                                        prefixIcon: Icon(Icons.lock),
-                                        hintText: 'Enter password',
-                                        inputFormatter: [
-                                          FilteringTextInputFormatter
-                                              .singleLineFormatter,
-                                        ],
-                                        radius: 10,
-                                        validator: (v) {
-                                          if (v!.isEmpty) {
-                                            return "Enter Password";
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                    );
-                                  default:
-                                    return Container();
-                                }
-                              },
-                            ),
 
-                            BlocBuilder<ForgotPassBloc, ForgotPassState>(
-                              builder: (context, state) {
-                                switch (state.status) {
-                                  case ForgotStatus.loading:
-                                    return Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: LoadingIndicator(),
-                                    );
-                                  case ForgotStatus.initial:
-                                    return Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: SizedBox(
-                                        width: 300,
-                                        height: 40,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            context.read<ForgotPassBloc>().add(
-                                              SendOtpEvent(),
-                                            );
+                                        Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: CustomInputText(
+                                            controller: phone,
+                                            textInputType: .phone,
+                                            prefixIcon: Icon(Icons.phone),
+                                            hintText: 'Enter Phone Number',
+                                            inputFormatter: [
+                                              FilteringTextInputFormatter
+                                                  .singleLineFormatter,
+                                            ],
+                                            radius: 10,
+                                            validator: (v) {
+                                              if (v!.isEmpty) {
+                                                return "Enter phone no.";
+                                              } else if (v.length != 10) {
+                                                return "mobile no. should be 10 digit";
+                                              }
+                                              return null;
+                                            },
+                                          ),
+                                        ),
+                                        BlocBuilder<
+                                          ForgotPassBloc,
+                                          ForgotPassState
+                                        >(
+                                          builder: (context, state) {
+                                            switch (state.status) {
+                                              case ForgotStatus.send:
+                                              case ForgotStatus.loading:
+                                                return Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    8.0,
+                                                  ),
+                                                  child: CustomInputText(
+                                                    controller: otp,
+                                                    textInputType: .text,
+                                                    hintText: 'Enter Otp',
+                                                    inputFormatter: [
+                                                      FilteringTextInputFormatter
+                                                          .singleLineFormatter,
+                                                    ],
+                                                    radius: 10,
+                                                    validator: (v) {
+                                                      if (v!.isEmpty) {
+                                                        return "Enter Otp";
+                                                      }
+                                                      return null;
+                                                    },
+                                                  ),
+                                                );
+                                              case ForgotStatus.verify:
+                                                return Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    8.0,
+                                                  ),
+                                                  child: CustomInputText(
+                                                    controller: pass,
+                                                    textInputType: .text,
+                                                    obscureText: flag,
+                                                    suffixIcon: IconButton(
+                                                      onPressed: () {
+                                                        setState(() {
+                                                          flag = !flag;
+                                                        });
+                                                      },
+                                                      icon: Icon(
+                                                        flag
+                                                            ? Icons
+                                                                  .visibility_off
+                                                            : Icons.visibility,
+                                                      ),
+                                                    ),
+                                                    prefixIcon: Icon(
+                                                      Icons.lock,
+                                                    ),
+                                                    hintText: 'Enter password',
+                                                    inputFormatter: [
+                                                      FilteringTextInputFormatter
+                                                          .singleLineFormatter,
+                                                    ],
+                                                    radius: 10,
+                                                    validator: (v) {
+                                                      if (v!.isEmpty) {
+                                                        return "Enter Password";
+                                                      }
+                                                      return null;
+                                                    },
+                                                  ),
+                                                );
+                                              default:
+                                                return Container();
+                                            }
                                           },
-                                          style: ElevatedButton.styleFrom(
-                                            side: BorderSide(
-                                              color: Colors.white,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: .circular(10),
-                                            ),
-                                            backgroundColor:
-                                                Colors.deepPurpleAccent,
-                                          ),
-                                          icon: Icon(
-                                            Icons.security,
-                                            color: Colors.white,
-                                          ),
-                                          label: Text(
-                                            "Send Otp",
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: .bold,
-                                              fontSize: 16,
-                                            ),
-                                          ),
                                         ),
-                                      ),
-                                    );
-                                  case ForgotStatus.send:
-                                    return Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: SizedBox(
-                                        width: 300,
-                                        height: 40,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            context.read<ForgotPassBloc>().add(
-                                              VerifyOtpEvent(),
-                                            );
+
+                                        BlocBuilder<
+                                          ForgotPassBloc,
+                                          ForgotPassState
+                                        >(
+                                          builder: (context, state) {
+                                            switch (state.status) {
+                                              case ForgotStatus.loading:
+                                                return Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    8.0,
+                                                  ),
+                                                  child: LoadingIndicator(),
+                                                );
+                                              case ForgotStatus.initial:
+                                                return Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    8.0,
+                                                  ),
+                                                  child: SizedBox(
+                                                    width: 300,
+                                                    height: 40,
+                                                    child: ElevatedButton.icon(
+                                                      onPressed: () {
+                                                        context
+                                                            .read<
+                                                              ForgotPassBloc
+                                                            >()
+                                                            .add(
+                                                              SendOtpEvent(),
+                                                            );
+                                                      },
+                                                      style: ElevatedButton.styleFrom(
+                                                        side: BorderSide(
+                                                          color: Colors.white,
+                                                        ),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  .circular(10),
+                                                            ),
+                                                        backgroundColor: Colors
+                                                            .deepPurpleAccent,
+                                                      ),
+                                                      icon: Icon(
+                                                        Icons.security,
+                                                        color: Colors.white,
+                                                      ),
+                                                      label: Text(
+                                                        "Send Otp",
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight: .bold,
+                                                          fontSize: 16,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              case ForgotStatus.send:
+                                                return Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    8.0,
+                                                  ),
+                                                  child: SizedBox(
+                                                    width: 300,
+                                                    height: 40,
+                                                    child: ElevatedButton.icon(
+                                                      onPressed: () {
+                                                        context
+                                                            .read<
+                                                              ForgotPassBloc
+                                                            >()
+                                                            .add(
+                                                              VerifyOtpEvent(),
+                                                            );
+                                                      },
+                                                      style: ElevatedButton.styleFrom(
+                                                        side: BorderSide(
+                                                          color: Colors.white,
+                                                        ),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  .circular(10),
+                                                            ),
+                                                        backgroundColor: Colors
+                                                            .deepPurpleAccent,
+                                                      ),
+                                                      icon: Icon(
+                                                        Icons.security,
+                                                        color: Colors.white,
+                                                      ),
+                                                      label: Text(
+                                                        "Verify Otp",
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight: .bold,
+                                                          fontSize: 16,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              case ForgotStatus.verify:
+                                                return ElevatedButton.icon(
+                                                  onPressed: () {
+                                                    context
+                                                        .read<ForgotPassBloc>()
+                                                        .add(
+                                                          SetForgotPassEvent(),
+                                                        );
+                                                  },
+                                                  style: ElevatedButton.styleFrom(
+                                                    side: BorderSide(
+                                                      color: Colors.white,
+                                                    ),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              .circular(10),
+                                                        ),
+                                                    backgroundColor:
+                                                        Colors.deepPurpleAccent,
+                                                  ),
+                                                  icon: Icon(
+                                                    Icons.security,
+                                                    color: Colors.white,
+                                                  ),
+                                                  label: Text(
+                                                    "Set Password",
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontWeight: .bold,
+                                                      fontSize: 16,
+                                                    ),
+                                                  ),
+                                                );
+                                              default:
+                                                return Container();
+                                            }
                                           },
-                                          style: ElevatedButton.styleFrom(
-                                            side: BorderSide(
-                                              color: Colors.white,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: .circular(10),
-                                            ),
-                                            backgroundColor:
-                                                Colors.deepPurpleAccent,
-                                          ),
-                                          icon: Icon(
-                                            Icons.security,
-                                            color: Colors.white,
-                                          ),
-                                          label: Text(
-                                            "Verify Otp",
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: .bold,
-                                              fontSize: 16,
-                                            ),
-                                          ),
                                         ),
-                                      ),
-                                    );
-                                  case ForgotStatus.verify:
-                                    return ElevatedButton.icon(
-                                      onPressed: () {
-                                        context.read<ForgotPassBloc>().add(
-                                          SetForgotPassEvent(),
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        side: BorderSide(color: Colors.white),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: .circular(10),
-                                        ),
-                                        backgroundColor:
-                                            Colors.deepPurpleAccent,
-                                      ),
-                                      icon: Icon(
-                                        Icons.security,
-                                        color: Colors.white,
-                                      ),
-                                      label: Text(
-                                        "Set Password",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: .bold,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    );
-                                  default:
-                                    return Container();
-                                }
-                              },
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SlideTransition(
-                position: rightSlideAnimation,
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      tileMode: TileMode.mirror,
-                      colors: [Colors.deepPurpleAccent, Colors.deepOrange],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+                          ),
+                          SlideTransition(
+                            position: rightSlideAnimation,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  tileMode: TileMode.mirror,
+                                  colors: [
+                                    Colors.deepPurpleAccent,
+                                    Colors.deepOrange,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

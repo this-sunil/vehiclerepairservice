@@ -429,8 +429,7 @@ class HistoryView extends StatelessWidget {
               decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
               child: Icon(icon, color: color, size: 20),
             ),
-            if (!isLast)
-              Container(width: 2, height: 36, color: borderColor),
+            if (!isLast) Container(width: 2, height: 36, color: borderColor),
           ],
         ),
         const SizedBox(width: 12),
