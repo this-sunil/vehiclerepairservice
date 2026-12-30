@@ -8,9 +8,9 @@ import '../../domain/repositories/assistant_preferences_repository.dart';
 class AssistantPreferencesRepositoryImpl
     implements AssistantPreferencesRepository {
   AssistantPreferencesRepositoryImpl({SharedPreferences? preferences})
-    : _preferences = preferences;
+    : _storeCache = preferences;
 
-  SharedPreferences? _preferences;
+  SharedPreferences? _storeCache;
 
   static const _languageKey = 'assistant.language';
   static const _rateKey = 'assistant.speechRate';
@@ -18,7 +18,7 @@ class AssistantPreferencesRepositoryImpl
   static const _personalityKey = 'assistant.personality';
 
   Future<SharedPreferences> get _store async =>
-      _preferences ??= await SharedPreferences.getInstance();
+      _storeCache ??= await SharedPreferences.getInstance();
 
   @override
   Future<AssistantPreferences> load() async {
@@ -28,7 +28,10 @@ class AssistantPreferencesRepositoryImpl
     return AssistantPreferences(
       language: AssistantLanguage.fromCode(store.getString(_languageKey)),
       speechRate: _safeNumber(rate, AssistantPreferences.defaults.speechRate),
-      speechPitch: _safeNumber(pitch, AssistantPreferences.defaults.speechPitch),
+      speechPitch: _safeNumber(
+        pitch,
+        AssistantPreferences.defaults.speechPitch,
+      ),
       personality: _personalityFromCode(store.getString(_personalityKey)),
     );
   }
@@ -46,10 +49,12 @@ class AssistantPreferencesRepositoryImpl
 
   double _safeNumber(double? value, double fallback) {
     if (value == null || !value.isFinite || value <= 0) return fallback;
-    return value.clamp(
-      AssistantPreferences.minSpeechRate,
-      AssistantPreferences.maxSpeechRate,
-    ).toDouble();
+    return value
+        .clamp(
+          AssistantPreferences.minSpeechRate,
+          AssistantPreferences.maxSpeechRate,
+        )
+        .toDouble();
   }
 
   AssistantPersonality _personalityFromCode(String? code) {

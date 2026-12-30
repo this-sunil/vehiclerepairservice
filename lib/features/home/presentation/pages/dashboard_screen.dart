@@ -32,16 +32,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void initState() {
-    // TODO: implement initState
+    super.initState();
     pages = [homePage, servicePage, historyPage, settingScreen];
     currentPage = pages[currentIndex];
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    // TODO: implement dispose
-    super.dispose();
   }
 
   @override

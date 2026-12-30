@@ -136,9 +136,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                             ),
                           ),
                           const VerticalDivider(width: 1),
-                          Expanded(
-                            child: _ConversationPanel(state: state),
-                          ),
+                          Expanded(child: _ConversationPanel(state: state)),
                         ],
                       );
                     }
@@ -248,8 +246,7 @@ class _ControlPanel extends StatelessWidget {
               if (state.errorMessage != null)
                 MessageBar(
                   message: state.errorMessage!,
-                  onRetry: () =>
-                      bloc.add(const AssistantRetryRequested()),
+                  onRetry: () => bloc.add(const AssistantRetryRequested()),
                 ),
               const SizedBox(height: 12),
               _InputBar(
@@ -338,7 +335,6 @@ class _InputBar extends StatelessWidget {
       ],
     );
   }
-
 }
 
 class _ConversationPanel extends StatelessWidget {
@@ -350,7 +346,7 @@ class _ConversationPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasPartial = state.partialResponse.isNotEmpty;
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0x0A0B12)),
+      decoration: const BoxDecoration(color: Color(0xFF0A0B12)),
       child: ListView.builder(
         reverse: true,
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
@@ -389,7 +385,9 @@ class _PartialBubble extends StatelessWidget {
             bottomRight: Radius.circular(20),
             bottomLeft: Radius.circular(6),
           ),
-          border: Border.all(color: AssistantTheme.cyan.withValues(alpha: 0.25)),
+          border: Border.all(
+            color: AssistantTheme.cyan.withValues(alpha: 0.25),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -431,7 +429,11 @@ class MessageBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: AssistantTheme.danger, size: 18),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AssistantTheme.danger,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -440,10 +442,7 @@ class MessageBar extends StatelessWidget {
             ),
           ),
           if (onRetry != null)
-            TextButton(
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

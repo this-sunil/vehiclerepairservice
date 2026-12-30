@@ -67,7 +67,7 @@ class _HomePageState extends State<HomePage>
 
   @override
   void initState() {
-    // TODO: implement initState
+    super.initState();
     page = 1;
     context.read<ServiceBloc>().add(FetchServiceEvent(page: page));
     context.read<CategoryBloc>().add(FetchCatEvent());
@@ -108,7 +108,9 @@ class _HomePageState extends State<HomePage>
                   padding: EdgeInsets.all(4),
                   child: Card(
                     elevation: 5,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: CustomInputText(
                       controller: searchController,
                       primaryColor: Colors.white,

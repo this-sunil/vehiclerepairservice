@@ -27,8 +27,7 @@ class SpeechDataSource implements SpeechService {
       StreamController<String>.broadcast();
   final StreamController<SpeechResult> _results =
       StreamController<SpeechResult>.broadcast();
-  final StreamController<double> _levels =
-      StreamController<double>.broadcast();
+  final StreamController<double> _levels = StreamController<double>.broadcast();
 
   bool _initialized = false;
   bool _listening = false;
@@ -120,9 +119,7 @@ class SpeechDataSource implements SpeechService {
 
   void _publishSoundLevel(double level) {
     if (!_listening) return;
-    final normalized = level < 0
-        ? (level + 60) / 60
-        : level / 30;
+    final normalized = level < 0 ? (level + 60) / 60 : level / 30;
     if (!_levels.isClosed) {
       _levels.add(normalized.clamp(0, 1).toDouble());
     }
@@ -189,9 +186,10 @@ class SpeechDataSource implements SpeechService {
   }
 
   Future<AssistantPreferences> _readPreferences() async {
-    if (_preferences == null) return _preferencesCache;
+    final preferences = _preferences;
+    if (preferences == null) return _preferencesCache;
     try {
-      return await _preferences!.load();
+      return await preferences.load();
     } catch (_) {
       return _preferencesCache;
     }

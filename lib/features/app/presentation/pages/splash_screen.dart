@@ -35,19 +35,17 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   final ShorebirdUpdater _updater = ShorebirdUpdater();
-  Patch? _currentPatch;
-  bool _updateAvailable = false;
 
   @override
   void initState() {
-    // TODO: implement initState
+    super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: Duration(seconds: 3),
+      duration: const Duration(seconds: 2),
     );
     _opacityController = AnimationController(
       vsync: this,
-      duration: Duration(microseconds: 1000),
+      duration: const Duration(milliseconds: 800),
     );
     _animation = Tween(
       begin: -2 * math.pi,
@@ -56,39 +54,44 @@ class _SplashScreenState extends State<SplashScreen>
     _opacityAnimation = Tween(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _opacityController, curve: Curves.easeInOut),
     );
+
+    _controller.addStatusListener(_handleAnimationStatus);
     _controller.forward();
     _opacityController.forward();
 
-    _controller.addStatusListener((status) {
-      switch (status) {
-        case AnimationStatus.completed:
-          log("message=>$status");
-          fetchUser();
-        default:
-          break;
-      }
-    });
-    _updater.readCurrentPatch().then((patch) {
-      if (!mounted) return;
-      setState(() => _currentPatch = patch);
-      log('Current Shorebird patch=>${_currentPatch?.number}');
-    });
+    unawaited(_checkForUpdates());
+  }
 
-    _updater.checkForUpdate().then((status) {
+  void _handleAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      unawaited(fetchUser());
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    try {
+      final patch = await _updater.readCurrentPatch();
       if (!mounted) return;
-      setState(() => _updateAvailable = status == UpdateStatus.outdated);
-      log('Shorebird update available=>$_updateAvailable');
-    });
-    super.initState();
+      log('Current Shorebird patch=>${patch?.number}');
+    } catch (e, stackTrace) {
+      log('Shorebird patch read failed: $e', stackTrace: stackTrace);
+    }
+
+    try {
+      final status = await _updater.checkForUpdate();
+      if (!mounted) return;
+      final updateAvailable = status == UpdateStatus.outdated;
+      log('Shorebird update available=>$updateAvailable');
+    } catch (e, stackTrace) {
+      log('Shorebird update check failed: $e', stackTrace: stackTrace);
+    }
   }
 
   @override
   void dispose() {
-    // TODO: implement dispose
-    _controller.removeListener(() {});
+    _controller.removeStatusListener(_handleAnimationStatus);
     _controller.dispose();
     _opacityController.dispose();
-
     super.dispose();
   }
 

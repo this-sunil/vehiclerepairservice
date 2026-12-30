@@ -12,21 +12,21 @@ class ConnectionProbeImpl implements ConnectionProbe {
   ConnectionProbeImpl({
     SpeechService? speech,
     Flavor? flavor,
-    String? modelName,
+    this.modelName,
   }) : _speech = speech,
-       _flavor = flavor ?? F.appFlavor,
-       _modelName = modelName;
+       _flavor = flavor ?? F.appFlavor;
 
   final SpeechService? _speech;
   final Flavor _flavor;
-  final String? _modelName;
+  final String? modelName;
 
   @override
   Future<AssistantConnectionSnapshot> read() async {
     SpeechCapabilities? capabilities;
-    if (_speech != null) {
+    final speech = _speech;
+    if (speech != null) {
       try {
-        capabilities = await _speech!.diagnose();
+        capabilities = await speech.diagnose();
       } catch (_) {
         capabilities = const SpeechCapabilities(
           microphoneGranted: false,
@@ -53,14 +53,13 @@ class ConnectionProbeImpl implements ConnectionProbe {
       firebaseInitialized: firebaseInitialized,
       firebaseProjectId: projectId,
       flavor: _flavor.name,
-      modelName: _modelName ?? _safeModelName(),
+      modelName: modelName ?? _safeModelName(),
       androidProvider: 'none',
       appleProvider: 'none',
       microphoneGranted: capabilities?.microphoneGranted ?? false,
       speechAvailable: capabilities?.speechAvailable ?? false,
       ttsAvailable: capabilities?.ttsAvailable ?? false,
-      usesBaseFirebaseConfig:
-          FirebaseOptionsResolver.usesFallback(_flavor),
+      usesBaseFirebaseConfig: FirebaseOptionsResolver.usesFallback(_flavor),
       configurationIssue: configIssue,
     );
   }
@@ -68,9 +67,7 @@ class ConnectionProbeImpl implements ConnectionProbe {
   String _safeModelName() {
     try {
       final value = dotenv.env['FIREBASE_AI_MODEL'];
-      return (value == null || value.isEmpty)
-          ? 'gemini-flash-latest'
-          : value;
+      return (value == null || value.isEmpty) ? 'gemini-flash-latest' : value;
     } catch (_) {
       return 'gemini-flash-latest';
     }
