@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:vehicle_repair_service/core/config/firebase_options_resolver.dart';

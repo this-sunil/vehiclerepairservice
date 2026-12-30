@@ -221,43 +221,58 @@ jobs:
             printf 'storeFile=upload-keystore.jks\n'
           } > android/key.properties
           echo "signed=true" >> "$GITHUB_OUTPUT"
-      - name: Build Android APK & App Bundle (Production)
+      - name: Build Android APK & App Bundle
         env:
           BUILD_NAME: ${{ needs.analyze_and_test.outputs.build_name }}
           BUILD_NUMBER: ${{ needs.analyze_and_test.outputs.build_number }}
+          ANDROID_SIGNING: ${{ steps.secrets_check.outputs.android_signing }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "Building Android flavor: ${FLUTTER_FLAVOR}"
-          flutter build apk \
-            --release \
-            --flavor "${FLUTTER_FLAVOR}" \
-            --build-name="${BUILD_NAME}" \
-            --build-number="${BUILD_NUMBER}"
-          flutter build appbundle \
-            --release \
-            --flavor "${FLUTTER_FLAVOR}" \
-            --build-name="${BUILD_NAME}" \
-            --build-number="${BUILD_NUMBER}"
-          APK_PATH="build/app/outputs/flutter-apk/app-${FLUTTER_FLAVOR}-release.apk"
-          AAB_PATH="build/app/outputs/bundle/${FLUTTER_FLAVOR}Release/app-${FLUTTER_FLAVOR}-release.aab"
+          echo "Building Android flavor: ${FLUTTER_FLAVOR} (signed=${ANDROID_SIGNING})"
+          if [[ "${ANDROID_SIGNING}" == "true" ]]; then
+            flutter build apk \
+              --release \
+              --flavor "${FLUTTER_FLAVOR}" \
+              --build-name="${BUILD_NAME}" \
+              --build-number="${BUILD_NUMBER}"
+            flutter build appbundle \
+              --release \
+              --flavor "${FLUTTER_FLAVOR}" \
+              --build-name="${BUILD_NAME}" \
+              --build-number="${BUILD_NUMBER}"
+            APK_PATH="build/app/outputs/flutter-apk/app-${FLUTTER_FLAVOR}-release.apk"
+            AAB_PATH="build/app/outputs/bundle/${FLUTTER_FLAVOR}Release/app-${FLUTTER_FLAVOR}-release.aab"
+          else
+            # CI verification build when release signing is unavailable.
+            flutter build apk \
+              --debug \
+              --flavor "${FLUTTER_FLAVOR}" \
+              --build-name="${BUILD_NAME}" \
+              --build-number="${BUILD_NUMBER}"
+            APK_PATH="build/app/outputs/flutter-apk/app-${FLUTTER_FLAVOR}-debug.apk"
+            AAB_PATH=""
+          fi
           if [[ ! -f "${APK_PATH}" ]]; then
             echo "::error::Expected APK was not generated: ${APK_PATH}"
             find build/app/outputs -type f -print || true
             exit 1
           fi
-          if [[ ! -f "${AAB_PATH}" ]]; then
+          if [[ -n "${AAB_PATH}" && ! -f "${AAB_PATH}" ]]; then
             echo "::error::Expected AAB was not generated: ${AAB_PATH}"
             find build/app/outputs -type f -print || true
             exit 1
           fi
-          echo "Android APK and AAB generated successfully."
+          echo "apk_path=${APK_PATH}" >> "$GITHUB_OUTPUT"
+          echo "aab_path=${AAB_PATH}" >> "$GITHUB_OUTPUT"
+          echo "Android artifacts generated successfully."
+        id: android_build
       - name: Upload Android build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: android-artifacts
           path: |
-            build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
+            build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-*.apk
             build/app/outputs/bundle/${{ env.FLUTTER_FLAVOR }}Release/app-${{ env.FLUTTER_FLAVOR }}-release.aab
           if-no-files-found: error
           retention-days: 14
@@ -273,7 +288,7 @@ jobs:
           appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
           groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
-          file: build/app/outputs/flutter-apk/app-${{ env.FLUTTER_FLAVOR }}-release.apk
+          file: ${{ steps.android_build.outputs.apk_path }}
           releaseNotes: "Build ${{ needs.analyze_and_test.outputs.build_name }} (${{ needs.analyze_and_test.outputs.build_number }}) from ${{ github.sha }}"
 
       - name: Deploy Android AAB to Google Play
