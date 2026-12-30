@@ -334,15 +334,34 @@ class _SignUpScreenState extends State<SignUpScreen>
   Widget _buildRegisterButton() {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) async {
-        switch (state.status) {
-          case AuthStatus.register:
-            Storage.instance.setUId('${state.result?.result?.id}');
-            Storage.instance.setToken('${state.result?.token}');
-            context.go(AppRoute.dashboard);
-            break;
-          case AuthStatus.error:
-          default:
-            break;
+        if (state.status == AuthStatus.register) {
+          final token = state.result?.token;
+          final userId = state.result?.result?.id;
+          if (token == null || userId == null) {
+            showAppSnackBar(
+              context,
+              message:
+                  'Registration failed. Please check your details and try again.',
+            );
+            return;
+          }
+
+          await Storage.instance.setUId(userId.toString());
+          await Storage.instance.setToken(token.toString());
+
+          if (!context.mounted) return;
+          context.go(AppRoute.dashboard);
+          return;
+        }
+
+        if (state.status == AuthStatus.error) {
+          final msg = state.msg?.trim();
+          showAppSnackBar(
+            context,
+            message: (msg == null || msg.isEmpty)
+                ? 'Could not create your account. Please try again.'
+                : msg,
+          );
         }
       },
       builder: (context, state) {
@@ -383,11 +402,9 @@ class _SignUpScreenState extends State<SignUpScreen>
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: isLoading
-                  ? const SizedBox(
+                  ? const LoadingButtonIndicator(
                       key: ValueKey('loading'),
-                      height: 24,
-                      width: 24,
-                      child: LoadingButtonIndicator(),
+                      label: 'Creating Account...',
                     )
                   : const Row(
                       key: ValueKey('register'),

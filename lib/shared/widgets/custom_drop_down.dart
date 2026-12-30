@@ -29,15 +29,15 @@ class CustomDropDown extends StatelessWidget {
     return DropdownButtonFormField(
       validator: validator,
       autovalidateMode: AutovalidateMode.disabled,
-      borderRadius: .circular(10),
+      borderRadius: BorderRadius.circular(10),
       decoration: InputDecoration(
         hintText: '$hintText',
         label: labelText,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-        border: OutlineInputBorder(borderRadius: .circular(radius ?? 10)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(radius ?? 10)),
         enabledBorder: OutlineInputBorder(
-          borderRadius: .circular(radius ?? 10),
+          borderRadius: BorderRadius.circular(radius ?? 10),
         ),
       ),
       items: items,

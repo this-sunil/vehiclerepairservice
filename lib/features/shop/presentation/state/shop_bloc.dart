@@ -43,7 +43,7 @@ class ShopBloc extends Bloc<ShopEvent, ShopState> {
     }
 
     final token = await Storage.instance.getToken();
-    final body = {'page': event.page.toString(), 'city': event.city};
+    final body = {'page': event.page.toString(), 'city': "Satara"};
     final header = {
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };

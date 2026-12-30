@@ -6,3 +6,6 @@ BUNDLE_DISPLAY_NAME=Vehicle Repair Service Staging
 
 // Required by google_mlkit_* static xcframeworks (prevents missing ObjC category selectors at runtime).
 OTHER_LDFLAGS = $(inherited) -ObjC -all_load
+
+// Firebase App Check release provider uses App Attest with DeviceCheck fallback.
+CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements

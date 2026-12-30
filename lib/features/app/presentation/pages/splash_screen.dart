@@ -110,7 +110,7 @@ class _SplashScreenState extends State<SplashScreen>
                   color: Colors.white,
                   shape: CircleBorder(),
                   child: Padding(
-                    padding: .all(3),
+                    padding: EdgeInsets.all(3),
                     child: customImage(
                       path: logoIcon,
                       width: 160,

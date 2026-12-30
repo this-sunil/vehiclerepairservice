@@ -55,7 +55,7 @@ class _ServicePageState extends State<ServicePage> with CustomHelperMixin {
     if (reset) page = 1;
     _requestInFlight = true;
     context.read<ShopBloc>().add(
-      SearchNearByCityEvent(page: page, city: city!),
+      SearchNearByCityEvent(page: page, city: city.toString()),
     );
   }
 
@@ -80,6 +80,9 @@ class _ServicePageState extends State<ServicePage> with CustomHelperMixin {
 
   @override
   void initState() {
+    context.read<ShopBloc>().add(
+      SearchNearByCityEvent(page: page, city: city.toString()),
+    );
     super.initState();
     _scrollController.addListener(_onScroll);
 
@@ -178,10 +181,10 @@ class _ServicePageState extends State<ServicePage> with CustomHelperMixin {
                                     child: Card(
                                       color: Colors.deepPurpleAccent,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: .circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Padding(
-                                        padding: .all(8),
+                                        padding: EdgeInsets.all(8),
                                         child: TranslateText(
                                           item.status == true
                                               ? 'Open Service'
@@ -199,7 +202,7 @@ class _ServicePageState extends State<ServicePage> with CustomHelperMixin {
                             ),
                           ),
                           Padding(
-                            padding: .all(8),
+                            padding: EdgeInsets.all(8),
                             child: ListTile(
                               title: TranslateText(
                                 item.shopname ?? '',

@@ -43,7 +43,10 @@ class TranslateText extends StatelessWidget {
       final model = targetLanguage.bcpCode;
 
       if (!await modelManager.isModelDownloaded(model)) {
-        final downloaded = await modelManager.downloadModel(model);
+        final downloaded = await modelManager.downloadModel(
+          model,
+          isWifiRequired: false,
+        );
         if (!downloaded) return sourceText;
       }
 

@@ -303,6 +303,10 @@ class _SignInScreenState extends State<SignInScreen>
           final userId = state.result?.result?.id;
 
           if (token == null || userId == null) {
+            showAppSnackBar(
+              context,
+              message: 'Login failed. Please check your details and try again.',
+            );
             return;
           }
 
@@ -310,8 +314,18 @@ class _SignInScreenState extends State<SignInScreen>
           await Storage.instance.setUId(userId.toString());
 
           if (!context.mounted) return;
-
           context.go(AppRoute.dashboard);
+          return;
+        }
+
+        if (state.status == AuthStatus.error) {
+          final msg = state.msg?.trim();
+          showAppSnackBar(
+            context,
+            message: (msg == null || msg.isEmpty)
+                ? 'Incorrect phone number or password. Please try again.'
+                : msg,
+          );
         }
       },
       builder: (context, state) {
@@ -357,11 +371,9 @@ class _SignInScreenState extends State<SignInScreen>
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: isLoading
-                  ? const SizedBox(
+                  ? const LoadingButtonIndicator(
                       key: ValueKey('loading'),
-                      height: 24,
-                      width: 24,
-                      child: LoadingButtonIndicator(),
+                      label: 'Signing In...',
                     )
                   : const Row(
                       key: ValueKey('login'),

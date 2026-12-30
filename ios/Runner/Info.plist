@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs camera access to capture photos of vehicle damage or repair issues.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This app uses the microphone so you can speak to the AI vehicle repair assistant.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>This app uses speech recognition to turn your spoken repair questions into text.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>This app uses your location to provide continuous service tracking and nearby repair help.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

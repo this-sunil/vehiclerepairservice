@@ -47,10 +47,10 @@ class CustomInputText extends StatelessWidget {
       style: TextStyle(color: Colors.black),
       decoration: InputDecoration(
         border: OutlineInputBorder(
-          borderRadius: .circular(10),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide.none,
         ),
-        contentPadding: .all(padding ?? 12.0),
+        contentPadding: EdgeInsets.all(padding ?? 12.0),
         suffixIcon: suffixIcon,
         prefixIcon: prefixIcon,
         hint: TranslateText('$hintText', style: TextStyle(color: Colors.black)),
@@ -59,11 +59,11 @@ class CustomInputText extends StatelessWidget {
         filled: true,
         counterText: '',
         disabledBorder: OutlineInputBorder(
-          borderRadius: .circular(10),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: .circular(10),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide.none,
         ),
         floatingLabelAlignment: .center,

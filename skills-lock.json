@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "developing-genkit-dart": {
+      "commit": "e2afeed6be3f5812fcbcedd8eada92a93837f792",
+      "computedHash": "437913641a846b6178a754e18b07d3c13b94090f35c98e7cf4f395318b1f5f19",
+      "installMode": "copy",
+      "skillPath": "skills/developing-genkit-dart/SKILL.md",
+      "source": "genkit-ai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

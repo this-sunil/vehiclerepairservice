@@ -334,7 +334,7 @@ class _ForgotPassScreenState extends State<ForgotPassScreen>
                                                         shape:
                                                             RoundedRectangleBorder(
                                                               borderRadius:
-                                                                  .circular(10),
+                                                                  BorderRadius.circular(10),
                                                             ),
                                                         backgroundColor: Colors
                                                             .deepPurpleAccent,
@@ -379,7 +379,7 @@ class _ForgotPassScreenState extends State<ForgotPassScreen>
                                                         shape:
                                                             RoundedRectangleBorder(
                                                               borderRadius:
-                                                                  .circular(10),
+                                                                  BorderRadius.circular(10),
                                                             ),
                                                         backgroundColor: Colors
                                                             .deepPurpleAccent,
@@ -415,7 +415,7 @@ class _ForgotPassScreenState extends State<ForgotPassScreen>
                                                     shape:
                                                         RoundedRectangleBorder(
                                                           borderRadius:
-                                                              .circular(10),
+                                                              BorderRadius.circular(10),
                                                         ),
                                                     backgroundColor:
                                                         Colors.deepPurpleAccent,

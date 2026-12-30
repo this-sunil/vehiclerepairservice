@@ -26,6 +26,12 @@ import 'package:vehicle_repair_service/features/shop/data/repositories/search_sh
 import 'package:vehicle_repair_service/features/service/data/repositories/service_repository.dart';
 import 'package:vehicle_repair_service/features/settings/data/repositories/setting_repository.dart';
 import 'package:vehicle_repair_service/features/subscription/data/repositories/subscription_repository.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/data/assistant_dependencies.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/clear_conversation.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/load_conversation.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/save_assistant_message.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/send_assistant_message.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/presentation/state/assistant_bloc.dart';
 import 'package:vehicle_repair_service/flavors.dart';
 
 class MyApp extends StatelessWidget {
@@ -57,12 +63,34 @@ class MyApp extends StatelessWidget {
         BlocProvider(
           create: (context) => NotificationBloc(NotificationRepository()),
         ),
+        BlocProvider(
+          create: (context) {
+            final dependencies = AssistantDependencies.instance;
+            return AssistantBloc(
+              sendMessage: SendAssistantMessage(
+                dependencies.assistantRepository,
+              ),
+              loadConversation: LoadConversation(
+                dependencies.conversationRepository,
+              ),
+              saveMessage: SaveAssistantMessage(
+                dependencies.conversationRepository,
+              ),
+              clearConversation: ClearConversation(
+                dependencies.conversationRepository,
+              ),
+              speech: dependencies.speechDataSource,
+              preferencesRepository: dependencies.preferencesRepository,
+            );
+          },
+        ),
       ],
       child: BlocBuilder<ThemeBloc, ThemeState>(
         builder: (context, state) {
           return MaterialApp.router(
             title: F.title,
             debugShowCheckedModeBanner: false,
+
             theme: state.themeData,
             routerConfig: appRouter,
             builder: (context, child) {

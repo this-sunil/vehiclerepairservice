@@ -28,7 +28,7 @@ class CustomImage extends StatelessWidget {
       errorWidget: (context, _, err) {
         return Container(
           decoration: BoxDecoration(
-            borderRadius: .circular(radius ?? 10),
+            borderRadius: BorderRadius.circular(radius ?? 10),
             image: DecorationImage(
               fit: fit ?? BoxFit.contain,
               image: AssetImage('assets/icons/logo.png'),
@@ -39,7 +39,7 @@ class CustomImage extends StatelessWidget {
       imageBuilder: (context, image) {
         return Container(
           decoration: BoxDecoration(
-            borderRadius: .circular(radius ?? 10),
+            borderRadius: BorderRadius.circular(radius ?? 10),
             image: DecorationImage(fit: fit ?? BoxFit.contain, image: image),
           ),
         );

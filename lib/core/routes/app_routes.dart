@@ -22,7 +22,19 @@ import 'package:vehicle_repair_service/features/settings/presentation/pages/lang
 import 'package:vehicle_repair_service/features/settings/presentation/pages/privacy_screen.dart';
 import 'package:vehicle_repair_service/features/settings/presentation/pages/setting_screen.dart';
 import 'package:vehicle_repair_service/features/settings/presentation/pages/terms_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vehicle_repair_service/features/subscription/presentation/pages/subscription_screen.dart';
+import 'package:vehicle_repair_service/features/conversation_history/presentation/screens/conversation_history_screen.dart';
+import 'package:vehicle_repair_service/features/conversation_history/presentation/state/conversation_history_bloc.dart';
+import 'package:vehicle_repair_service/features/settings/presentation/pages/assistant_settings_screen.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/data/assistant_dependencies.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/data/repositories/connection_probe_impl.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/clear_conversation.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/delete_assistant_message.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/domain/usecases/load_conversation.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/presentation/screens/assistant_screen.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/presentation/screens/connection_status_screen.dart';
+import 'package:vehicle_repair_service/features/voice_assistant/presentation/state/connection_status_bloc.dart';
 
 export 'package:go_router/go_router.dart';
 
@@ -83,6 +95,9 @@ class AppRoute {
   static const String generatePdf = '/generatePdf';
   static const String chatAdmin = '/chatAdmin';
   static const String aiAssistant = '/ai-assistant';
+  static const String assistantHistory = '/ai-assistant/history';
+  static const String assistantSettings = '/ai-assistant/settings';
+  static const String assistantStatus = '/ai-assistant/status';
   static const String player = '/player';
 }
 
@@ -199,6 +214,7 @@ final GoRouter appRouter = GoRouter(
       path: AppRoute.historyViews,
       pageBuilder: (context, state) {
         final args = state.extra as HistoryViewArgs;
+
         return _fadePage(
           state,
           HistoryView(
@@ -226,6 +242,59 @@ final GoRouter appRouter = GoRouter(
             city: args.city,
             shopTime: args.shopTime,
             destination: args.destination,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: AppRoute.aiAssistant,
+      pageBuilder: (context, state) {
+        final prompt = state.extra is String ? state.extra as String : null;
+        return _fadePage(state, AssistantScreen(initialPrompt: prompt));
+      },
+    ),
+    GoRoute(
+      path: AppRoute.assistantHistory,
+      pageBuilder: (context, state) {
+        final dependencies = AssistantDependencies.instance;
+        return _fadePage(
+          state,
+          BlocProvider<ConversationHistoryBloc>(
+            create: (_) => ConversationHistoryBloc(
+              loadConversation: LoadConversation(
+                dependencies.conversationRepository,
+              ),
+              deleteMessage: DeleteAssistantMessage(
+                dependencies.conversationRepository,
+              ),
+              clearConversation: ClearConversation(
+                dependencies.conversationRepository,
+              ),
+            ),
+            child: const ConversationHistoryScreen(),
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: AppRoute.assistantSettings,
+      pageBuilder: (context, state) =>
+          _fadePage(state, const AssistantSettingsScreen()),
+    ),
+    GoRoute(
+      path: AppRoute.assistantStatus,
+      pageBuilder: (context, state) {
+        final dependencies = AssistantDependencies.instance;
+        return _fadePage(
+          state,
+          BlocProvider<ConnectionStatusBloc>(
+            create: (_) => ConnectionStatusBloc(
+              ConnectionProbeImpl(
+                speech: dependencies.speechDataSource,
+                modelName: dependencies.modelName,
+              ),
+            ),
+            child: const ConnectionStatusScreen(),
           ),
         );
       },

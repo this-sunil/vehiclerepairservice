@@ -23,6 +23,62 @@ mixin CustomHelperMixin {
   String batteryIcon = '$basePic/battery-service.webp';
   String transmissionIcon = '$basePic/transmission-service.webp';
 
+  void showAppSnackBar(
+    BuildContext context, {
+    required String message,
+    bool isError = true,
+  }) {
+    final color = isError ? const Color(0xFFD83A56) : const Color(0xFF2E9B6B);
+    final icon = isError
+        ? Icons.error_rounded
+        : Icons.check_circle_rounded;
+    final title = isError ? 'Something went wrong' : 'Success';
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          duration: const Duration(seconds: 3),
+          content: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        message,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+  }
+
   Widget customImage({
     required String path,
     double? width,
@@ -35,7 +91,7 @@ mixin CustomHelperMixin {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        borderRadius: .circular(radius ?? 0.0),
+        borderRadius: BorderRadius.circular(radius ?? 0.0),
         image: DecorationImage(
           fit: fit ?? BoxFit.contain,
           image: AssetImage(path),
@@ -50,7 +106,7 @@ mixin CustomHelperMixin {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           insetPadding: .zero,
           contentPadding: .all(10),
           content: Column(
@@ -85,7 +141,7 @@ mixin CustomHelperMixin {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.orange,
                           shape: RoundedRectangleBorder(
-                            borderRadius: .circular(10),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
                         onPressed: () {
@@ -108,7 +164,7 @@ mixin CustomHelperMixin {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           shape: RoundedRectangleBorder(
-                            borderRadius: .circular(10),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
                         onPressed: () async {

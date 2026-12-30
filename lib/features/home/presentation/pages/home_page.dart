@@ -105,10 +105,10 @@ class _HomePageState extends State<HomePage>
             child: Column(
               children: [
                 Padding(
-                  padding: .all(4),
+                  padding: EdgeInsets.all(4),
                   child: Card(
                     elevation: 5,
-                    shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     child: CustomInputText(
                       controller: searchController,
                       primaryColor: Colors.white,
@@ -128,7 +128,7 @@ class _HomePageState extends State<HomePage>
                     switch (state.status) {
                       case ServiceStatus.completed:
                         return Padding(
-                          padding: .all(8),
+                          padding: EdgeInsets.all(8),
                           child: Row(
                             mainAxisAlignment: .spaceBetween,
                             children: [
@@ -136,7 +136,7 @@ class _HomePageState extends State<HomePage>
                                 'Vehicle Services',
                                 style: TextStyle(
                                   fontSize: 16,
-                                  fontWeight: .w600,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               TextButton(
@@ -194,7 +194,7 @@ class _HomePageState extends State<HomePage>
                                     childAspectRatio: 0.95,
                                   ),
                               itemCount: productItem.length,
-                              scrollDirection: .vertical,
+                              scrollDirection: Axis.vertical,
                               itemBuilder: (context, index) {
                                 final items = productItem[index];
                                 final photoUrl = imageUrl(items.photo);
@@ -227,13 +227,13 @@ class _HomePageState extends State<HomePage>
                                                 : NetworkImage(photoUrl),
                                           ),
                                           Padding(
-                                            padding: .all(8),
+                                            padding: EdgeInsets.all(8),
                                             child: TranslateText(
                                               items.title.toString(),
                                               textAlign: .center,
                                               style: TextStyle(
                                                 fontSize: 14,
-                                                fontWeight: .w900,
+                                                fontWeight: FontWeight.w900,
                                               ),
                                             ),
                                           ),

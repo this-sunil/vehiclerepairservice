@@ -364,7 +364,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
               child: Align(
                 alignment: .topLeft,
                 child: Padding(
-                  padding: .all(10),
+                  padding: EdgeInsets.all(10),
                   child: CircleAvatar(
                     child: IconButton(
                       onPressed: () {
@@ -382,9 +382,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
               width: .infinity,
               child: Card(
                 shape: RoundedRectangleBorder(
-                  borderRadius: .only(
-                    topLeft: .circular(30),
-                    topRight: .circular(30),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(30),
+                    topRight: Radius.circular(30),
                   ),
                 ),
                 margin: .zero,
@@ -461,7 +461,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.pink.shade300,
                               shape: RoundedRectangleBorder(
-                                borderRadius: .circular(10),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                             onPressed: () async {
@@ -488,7 +488,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.redAccent.shade200,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: .circular(10),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
                                   onPressed: () {
@@ -514,7 +514,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.amber.shade300,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: .circular(10),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
                                   onPressed: () async {

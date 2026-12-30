@@ -39,7 +39,7 @@ class DioService {
         onError: (error, handler) async {
           /// Token expired
           log("Status Code: ${error.response?.data}");
-          if (error.response?.statusCode == 500) {
+          if (error.response?.statusCode == 401) {
             final token = await refreshToken();
 
             if (token != null) {
@@ -58,6 +58,7 @@ class DioService {
 
   static Future<String?> refreshToken() async {
     try {
+      log("<=<<==<=<=<= Refresh token start=>>=>>=>>=>>");
       final refreshId = await Storage.instance.getUID();
 
       if (refreshId == null) return null;

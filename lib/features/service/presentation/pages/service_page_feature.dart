@@ -150,7 +150,7 @@ class _ServicePageFeatureState extends State<ServicePageFeature>
                                           : NetworkImage(photoUrl),
                                     ),
                                     Padding(
-                                      padding: .all(8),
+                                      padding: EdgeInsets.all(8),
                                       child: TranslateText(
                                         items.title.toString(),
                                         textAlign: .center,

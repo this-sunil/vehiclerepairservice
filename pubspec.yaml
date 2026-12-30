@@ -35,7 +35,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
-  flutter_bloc: ^9.1.1
+  flutter_bloc: ^9.1.4
   equatable: ^3.0.0
   either_dart: ^1.0.0
   google_fonts: ^9.0.0
@@ -65,11 +65,11 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
-  #flutter_tts: ^4.2.5
+  flutter_tts: ^4.2.5
   dio: ^5.11.1
   shorebird_code_push: ^2.0.7
-  flutter_local_notifications: ^23.0.0
-  cached_network_image: ^4.0.6
+  flutter_local_notifications: ^23.2.0
+  cached_network_image: ^4.1.2
   json_serializable: ^6.15.2
   freezed_annotation: ^3.1.0
 
@@ -78,8 +78,21 @@ dependencies:
   cupertino_ui: any
   flutter_charts_kit: ^0.3.0
   go_router: ^18.2.1
+  genkit_firebase_ai: ^1.0.1
+  genkit: ^1.0.3
+  firebase_ai: ^5.3.0
+  # Voice assistant (no custom backend, BLoC state management).
+  speech_to_text: ^7.5.0
+  permission_handler: ^13.1.1
+  sqflite: ^2.4.8
+  path_provider: ^2.1.7
+  path: ^1.9.1
+  shared_preferences: ^2.5.6
+  bloc_test: ^10.0.2
+# time_slot 1.0.2 requires intl ^0.19.0; project uses intl ^0.20.3.
+# Remove this override if time_slot is replaced or updated to support intl 0.20.x.
 dependency_overrides:
-  intl: ^0.19.0
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:
@@ -88,14 +101,14 @@ dev_dependencies:
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
   # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
+  # package. See that file for information about deactivating specific lint rules and activating additional ones.
   flutter_lints: ^6.0.0
   freezed: ^4.0.3
   build_runner: ^2.17.1
   json_annotation: ^4.12.0
   flutter_flavorizr: ^2.6.0
   golden_test: ^2.2.0
+  mocktail: ^1.0.5
 
 flavorizr:
   app:
@@ -144,13 +157,13 @@ icons_launcher:
     windows:
       enable: true
 # For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
+# following page: https://dart.tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
 
   # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
+  # included with your application, so that that you can use the icons in
   # the material Icons class.
   uses-material-design: true
   config:
@@ -171,9 +184,8 @@ flutter:
   # https://flutter.dev/to/asset-from-package
 
   # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
+  # in this "fonts" section. Each entry in this list should have a
+  # "family" key with the font family name, and a list giving the asset and other descriptors for the font. For
   # example:
   # fonts:
   #   - family: Schyler

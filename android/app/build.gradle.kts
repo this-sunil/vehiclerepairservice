@@ -82,12 +82,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                // Falls back to debug signing locally when key.properties is absent.
-                signingConfigs.getByName("debug")
+            // Never publish a release binary signed with the debug key: the
+            // debug SHA-256 is a separate Firebase App Check registration.
+            if (!keystorePropertiesFile.exists()) {
+                throw GradleException(
+                    "Release builds require key.properties with a production "
+                    + "keystore. Debug signing is not permitted."
+                )
             }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
