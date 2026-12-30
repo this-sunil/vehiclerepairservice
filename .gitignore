@@ -53,7 +53,6 @@ app.*.map.json
 
 
 # Android signing secrets (never commit these)
-# Android signing credentials
 android/key.properties
 android/keystore.properties
 keystore.properties
