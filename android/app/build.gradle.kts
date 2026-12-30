@@ -84,13 +84,20 @@ android {
         release {
             // Never publish a release binary signed with the debug key: the
             // debug SHA-256 is a separate Firebase App Check registration.
-            if (!keystorePropertiesFile.exists()) {
+            // Only enforce production signing when a release variant is requested.
+            // Debug CI builds must remain buildable without private signing credentials.
+            val releaseRequested = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            if (releaseRequested && !keystorePropertiesFile.exists()) {
                 throw GradleException(
                     "Release builds require key.properties with a production "
                     + "keystore. Debug signing is not permitted."
                 )
             }
-            signingConfig = signingConfigs.getByName("release")
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }
