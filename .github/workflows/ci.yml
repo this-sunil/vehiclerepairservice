@@ -338,6 +338,15 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+      - name: Synchronize CocoaPods dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ios
+          pod install --repo-update --clean-install
+          test -f Podfile.lock
+          test -f Pods/Manifest.lock
+          cmp Podfile.lock Pods/Manifest.lock
 
       - name: Check configured secrets
         id: secrets_check
